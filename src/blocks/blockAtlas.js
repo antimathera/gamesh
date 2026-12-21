@@ -179,6 +179,50 @@ export async function createSolidBlockAtlas(registry) {
     }
 
     templates[id] = faces;
+
+    if (id.startsWith('wood_trunk') && !id.endsWith('_full')) {
+      const rotateFaces = (axis) =>
+        faces.map((face) => {
+          const pos = new Float32Array(face.positions.length);
+          const norm = new Float32Array(face.normals.length);
+          for (let i = 0; i < pos.length; i += 3) {
+            const x = face.positions[i];
+            const y = face.positions[i + 1] - halfY;
+            const z = face.positions[i + 2];
+            const nx = face.normals[i];
+            const ny = face.normals[i + 1];
+            const nz = face.normals[i + 2];
+            if (axis === 'x') {
+              pos[i] = -y;
+              pos[i + 1] = x + halfY;
+              pos[i + 2] = z;
+              norm[i] = -ny;
+              norm[i + 1] = nx;
+              norm[i + 2] = nz;
+            } else {
+              pos[i] = x;
+              pos[i + 1] = -z + halfY;
+              pos[i + 2] = y;
+              norm[i] = nx;
+              norm[i + 1] = -nz;
+              norm[i + 2] = ny;
+            }
+          }
+          const [dx, dy, dz] = face.dir;
+          const dir = axis === 'x' ? [-dy, dx, dz] : [dx, -dz, dy];
+          return {
+            positions: pos,
+            normals: norm,
+            uvs: face.uvs,
+            indices: face.indices,
+            dir,
+            materialKey: face.materialKey,
+          };
+        });
+
+      templates[`${id}__x`] = rotateFaces('x');
+      templates[`${id}__z`] = rotateFaces('z');
+    }
   }
 
   const blockSize = registry.leaves?.blockSize || 16;

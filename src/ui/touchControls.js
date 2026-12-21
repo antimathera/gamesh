@@ -28,8 +28,14 @@ export function createTouchControls({
   const leftBtn = document.getElementById('dpad-left');
   const rightBtn = document.getElementById('dpad-right');
   const jumpBtn = document.getElementById('touch-jump-btn');
+  const flyControlsEl = document.getElementById('touch-fly-controls');
+  const flyUpBtn = document.getElementById('touch-fly-up');
+  const flyDownBtn = document.getElementById('touch-fly-down');
   const invBtn = document.getElementById('touch-inv-btn');
+  const topRightEl = document.getElementById('touch-top-right');
   const pauseBtn = document.getElementById('touch-pause-btn');
+
+  let flyButtonsActive = false;
 
   const dpadState = {
     up: false,
@@ -63,11 +69,24 @@ export function createTouchControls({
     });
   }
 
+  function syncFlyButtons() {
+    if (!player.canFly() || !player.isFlying()) {
+      flyButtonsActive = false;
+    }
+    const showFly = enabled && inGameplay && flyButtonsActive;
+    flyControlsEl.style.display = showFly ? 'flex' : 'none';
+    jumpBtn.style.display = enabled && inGameplay && !showFly ? 'flex' : 'none';
+  }
+
   function updateVisibility() {
     const show = enabled && inGameplay;
     containerEl.style.display = show ? 'block' : 'none';
     invBtn.style.display = show ? 'flex' : 'none';
+    if (topRightEl) {
+      topRightEl.style.display = inGameplay ? 'flex' : 'none';
+    }
     player.setTouchActive(show);
+    syncFlyButtons();
     if (!show) {
       resetInputs();
     }
@@ -141,7 +160,7 @@ export function createTouchControls({
   bindDirButton(leftBtn, 'left');
   bindDirButton(rightBtn, 'right');
 
-  // Botão circular à direita: clicar = pula | clicar e segurar = desce | 2x = alterna voo no Criativo
+  // Botão circular à direita: clicar = pula | 2x no Criativo/Espectador = ativa botões Subir/Descer
   jumpBtn.addEventListener(
     'touchstart',
     (e) => {
@@ -150,8 +169,14 @@ export function createTouchControls({
       jumpBtn.classList.add('pressed');
 
       const now = performance.now();
-      if (now - lastCenterTapTime <= 300) {
-        player.toggleFly();
+      if (now - lastCenterTapTime <= 300 && player.canFly()) {
+        if (!player.isFlying()) {
+          player.toggleFly();
+        }
+        flyButtonsActive = true;
+        syncFlyButtons();
+        lastCenterTapTime = 0;
+        return;
       }
       lastCenterTapTime = now;
 
@@ -176,6 +201,43 @@ export function createTouchControls({
   }
   jumpBtn.addEventListener('touchend', stopJumpBtn, { passive: false });
   jumpBtn.addEventListener('touchcancel', stopJumpBtn, { passive: false });
+
+  // Botões de Subir e Descer no modo voo (Criativo / Espectador)
+  flyUpBtn.addEventListener(
+    'touchstart',
+    (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      flyUpBtn.classList.add('pressed');
+      player.setTouchInput({ jump: true, descend: false });
+    },
+    { passive: false }
+  );
+  function stopFlyUp(e) {
+    e.preventDefault();
+    flyUpBtn.classList.remove('pressed');
+    player.setTouchInput({ jump: false });
+  }
+  flyUpBtn.addEventListener('touchend', stopFlyUp, { passive: false });
+  flyUpBtn.addEventListener('touchcancel', stopFlyUp, { passive: false });
+
+  flyDownBtn.addEventListener(
+    'touchstart',
+    (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      flyDownBtn.classList.add('pressed');
+      player.setTouchInput({ jump: false, descend: true });
+    },
+    { passive: false }
+  );
+  function stopFlyDown(e) {
+    e.preventDefault();
+    flyDownBtn.classList.remove('pressed');
+    player.setTouchInput({ descend: false });
+  }
+  flyDownBtn.addEventListener('touchend', stopFlyDown, { passive: false });
+  flyDownBtn.addEventListener('touchcancel', stopFlyDown, { passive: false });
 
   // Interação direta na tela: arrastar = câmera | segurar = quebrar | tocar = colocar
   domElement.addEventListener(
@@ -262,9 +324,14 @@ export function createTouchControls({
     },
     { passive: false }
   );
+  pauseBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onOpenPause?.();
+  });
 
   return {
     isTouchDevice,
+    syncFlyButtons,
     setInGameplay(active) {
       inGameplay = Boolean(active);
       updateVisibility();

@@ -599,6 +599,8 @@ export function createPlayerController(
     setTouchInput,
     applyTouchLook,
     toggleFly,
+    canFly: () => canFly,
+    isFlying: () => isFlying,
     getEyePosition,
     getLookAngles: () => {
       euler.setFromQuaternion(camera.quaternion);

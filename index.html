@@ -212,6 +212,12 @@
       .modal-backdrop.open {
         display: flex;
       }
+      #main-menu,
+      #worlds-modal,
+      #pause-menu,
+      #settings-modal {
+        z-index: 40;
+      }
 
       /* Menu Inicial & Menu de Pausa (tipografia limpa vertical) */
       .clean-menu-panel {
@@ -547,14 +553,16 @@
         filter: brightness(1.15);
       }
 
-      /* Painel do Inventário (estilo Hytale + paleta Antimathera) */
+      /* Painel do Inventário (Layout 2 colunas estilo Hytale + paleta Antimathera) */
       #inventory-modal {
-        padding-bottom: 66px;
+        padding-bottom: 58px;
       }
       .inv-card {
         position: relative;
-        width: min(310px, 90vw);
-        padding: 14px 16px 16px;
+        width: min(640px, 95vw);
+        max-height: 82vh;
+        overflow-y: auto;
+        padding: 12px 14px 14px;
         background: rgba(10, 10, 11, 0.95);
         border: 1px solid #5e1508;
         box-shadow: 0 22px 50px rgba(10, 10, 11, 0.92), inset 0 1px 0 rgba(242, 158, 18, 0.2);
@@ -589,13 +597,221 @@
         justify-content: center;
         gap: 18px;
         border-bottom: 1px solid #5e1508;
-        margin-bottom: 14px;
+        margin-bottom: 10px;
+      }
+      .inv-layout-grid {
+        display: grid;
+        grid-template-columns: 205px 1fr;
+        gap: 12px;
+        align-items: start;
+      }
+      .inv-left-col,
+      .inv-subpanel {
+        background: rgba(18, 11, 9, 0.85);
+        border: 1px solid rgba(94, 21, 8, 0.8);
+        padding: 8px;
+      }
+      .inv-subpanel-title {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: #e26315;
+        margin-bottom: 6px;
+      }
+      .player-armor-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #armor-slots {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .armor-slot {
+        width: 36px !important;
+        height: 36px !important;
+      }
+      .armor-placeholder {
+        font-size: 14px;
+        opacity: 0.35;
+        filter: grayscale(1);
+        pointer-events: none;
+      }
+      #player-preview-canvas {
+        width: 142px;
+        height: 170px;
+        border: 1px solid #5e1508;
+        background: radial-gradient(circle at 50% 40%, rgba(226, 99, 21, 0.18), rgba(10, 10, 11, 0.92));
+        cursor: grab;
+      }
+      .inv-stats-box {
+        margin-top: 8px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(94, 21, 8, 0.7);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 8px;
+      }
+      .inv-stat-item {
+        display: flex;
+        flex-direction: column;
+        font-size: 10px;
+        color: #f29e12;
+      }
+      .inv-stat-item strong {
+        font-size: 11px;
+        color: #f8d838;
+      }
+      .inv-right-col {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .crafting-split {
+        display: grid;
+        grid-template-columns: 1fr 175px;
+        gap: 8px;
+        align-items: start;
+      }
+      #crafting-list {
+        display: grid;
+        grid-template-columns: repeat(4, 38px);
+        gap: 2px;
+        max-height: 132px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+      .craft-recipe-slot {
+        width: 38px !important;
+        height: 38px !important;
+        opacity: 0.65;
+      }
+      .craft-recipe-slot.craftable {
+        opacity: 1;
+      }
+      .craft-recipe-slot.selected {
+        background-image: url('./UI/slot_selected.png');
+      }
+      .craft-recipe-slot img {
+        width: 22px !important;
+        height: 22px !important;
+      }
+      #crafting-detail {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 6px 8px;
+        background: rgba(10, 10, 11, 0.75);
+        border: 1px solid rgba(94, 21, 8, 0.75);
+        min-height: 120px;
+      }
+      .craft-detail-title {
+        font-size: 11px;
+        font-weight: 800;
+        color: #f8d838;
+        text-transform: uppercase;
+      }
+      .craft-detail-body {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .craft-ingredients {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        flex: 1;
+      }
+      .craft-ing-row {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .craft-ing-icon {
+        width: 26px !important;
+        height: 26px !important;
+        flex-shrink: 0;
+      }
+      .craft-ing-icon img {
+        width: 16px !important;
+        height: 16px !important;
+      }
+      .craft-ing-name {
+        font-size: 10px;
+        color: #f29e12;
+        line-height: 1.1;
+      }
+      .craft-ing-count {
+        font-size: 10px;
+        font-weight: 800;
+      }
+      .craft-ing-count.ok {
+        color: #7ce063;
+      }
+      .craft-ing-count.missing {
+        color: #e2523b;
+      }
+      .craft-output-preview {
+        width: 42px;
+        height: 42px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #5e1508;
+        background: rgba(24, 14, 11, 0.85);
+        flex-shrink: 0;
+      }
+      .craft-output-preview img {
+        width: 30px;
+        height: 30px;
+        image-rendering: pixelated;
+      }
+      .craft-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: auto;
+      }
+      .craft-sub-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+      }
+      .craft-btn {
+        padding: 5px 8px;
+        border: 1px solid #5e1508;
+        background: rgba(24, 14, 11, 0.9);
+        color: #f29e12;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      .craft-btn.primary {
+        border-color: #f29e12;
+        background: linear-gradient(180deg, #e26315 0%, #b5360b 100%);
+        color: #f8d838;
+      }
+      .craft-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
       }
       #inventory-grid {
         display: grid;
-        grid-template-columns: repeat(5, 44px);
+        grid-template-columns: repeat(10, 36px);
         gap: 2px;
         justify-content: center;
+      }
+      #inventory-grid .inv-slot {
+        width: 36px;
+        height: 36px;
+      }
+      #inventory-grid .inv-slot img {
+        width: 22px;
+        height: 22px;
       }
       #creative-category-tabs {
         display: flex;
@@ -627,25 +843,15 @@
       }
       #creative-catalog {
         display: grid;
-        grid-template-columns: repeat(5, 44px);
+        grid-template-columns: repeat(8, 42px);
         gap: 2px;
         justify-content: center;
-        max-height: 190px;
+        max-height: 220px;
         overflow-y: auto;
         padding-right: 2px;
       }
       .creative-source {
-        height: 44px;
-      }
-      #player-tab-panel {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-      }
-      #player-preview-canvas {
-        border: 1px solid #5e1508;
-        background: radial-gradient(circle at 50% 40%, rgba(226, 99, 21, 0.18), rgba(10, 10, 11, 0.92));
-        cursor: grab;
+        height: 42px;
       }
 
       /* Controles Touch (Mobile D-Pad + Botão Circular Central) */
@@ -707,13 +913,43 @@
       #touch-jump-btn.pressed {
         background: radial-gradient(circle, #f8d838, #e26315);
       }
+      #touch-fly-controls {
+        position: fixed;
+        right: 20px;
+        bottom: 72px;
+        display: none;
+        flex-direction: column;
+        gap: 8px;
+        pointer-events: auto;
+        touch-action: none;
+      }
+      .fly-btn {
+        width: 52px;
+        height: 48px;
+        border-radius: 10px;
+        border: 2px solid #f29e12;
+        background: rgba(10, 10, 11, 0.78);
+        color: #f8d838;
+        font-size: 18px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        user-select: none;
+      }
+      .fly-btn.pressed {
+        background: #b5360b;
+        border-color: #f8d838;
+      }
       .touch-top-right {
         position: fixed;
         top: 12px;
         right: 12px;
-        display: flex;
+        display: none;
         gap: 8px;
         pointer-events: auto;
+        z-index: 24;
       }
       .touch-top-btn {
         width: 40px;
@@ -752,6 +988,16 @@
         #inventory-grid,
         #creative-catalog {
           grid-template-columns: repeat(5, 34px);
+        }
+        .inv-layout-grid {
+          grid-template-columns: 1fr;
+        }
+        .crafting-split {
+          grid-template-columns: 1fr;
+        }
+        #crafting-list {
+          grid-template-columns: repeat(6, 36px);
+          max-height: 90px;
         }
         .creative-source {
           height: 34px;
@@ -802,9 +1048,13 @@
         <div></div>
       </div>
       <button id="touch-jump-btn" type="button" aria-label="Pular / Descer">●</button>
-      <div class="touch-top-right">
-        <button id="touch-pause-btn" class="touch-top-btn" type="button">II</button>
+      <div id="touch-fly-controls">
+        <button id="touch-fly-up" class="fly-btn" type="button" aria-label="Subir">▲</button>
+        <button id="touch-fly-down" class="fly-btn" type="button" aria-label="Descer">▼</button>
       </div>
+    </div>
+    <div id="touch-top-right" class="touch-top-right">
+      <button id="touch-pause-btn" class="touch-top-btn" type="button">II</button>
     </div>
 
     <!-- Menu Inicial -->
@@ -981,22 +1231,54 @@
       </div>
     </div>
 
-    <!-- Inventário (20 slots, aba Player 3D e Criativo por categoria) -->
+    <!-- Inventário (Layout 2 colunas: Player + Armadura + Status | Pocket Crafting + 20 slots) -->
     <div id="inventory-modal" class="modal-backdrop">
       <div class="inv-card">
         <button id="close-inv-btn" class="close-x-btn" type="button" aria-label="Fechar">✕</button>
         <div class="inv-tabs">
           <button id="tab-inv-btn" class="hytale-tab active" type="button">Inventário</button>
-          <button id="tab-player-btn" class="hytale-tab" type="button">Player</button>
           <button id="tab-creative-btn" class="hytale-tab" type="button" style="display: none">
             Criativo
           </button>
         </div>
         <div id="inv-tab-panel">
-          <div id="inventory-grid"></div>
-        </div>
-        <div id="player-tab-panel" style="display: none">
-          <canvas id="player-preview-canvas" width="220" height="250"></canvas>
+          <div class="inv-layout-grid">
+            <div class="inv-left-col">
+              <div class="inv-subpanel-title">Personagem &amp; Armadura</div>
+              <div class="player-armor-row">
+                <div id="armor-slots"></div>
+                <canvas id="player-preview-canvas" width="142" height="170"></canvas>
+              </div>
+              <div class="inv-stats-box">
+                <div class="inv-stat-item">
+                  <span>Vida</span>
+                  <strong id="stat-health-val">100/100</strong>
+                </div>
+                <div class="inv-stat-item">
+                  <span>Stamina</span>
+                  <strong id="stat-stamina-val">100/100</strong>
+                </div>
+                <div class="inv-stat-item">
+                  <span>Defesa</span>
+                  <strong id="stat-defense-val">0%</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="inv-right-col">
+              <div class="inv-subpanel">
+                <div class="inv-subpanel-title">Pocket Crafting</div>
+                <div class="crafting-split">
+                  <div id="crafting-list"></div>
+                  <div id="crafting-detail"></div>
+                </div>
+              </div>
+              <div class="inv-subpanel">
+                <div class="inv-subpanel-title">Inventário</div>
+                <div id="inventory-grid"></div>
+              </div>
+            </div>
+          </div>
         </div>
         <div id="creative-tab-panel" style="display: none">
           <div id="creative-category-tabs"></div>

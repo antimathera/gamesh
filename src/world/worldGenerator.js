@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { fbm2D, valueNoise3D } from './noise.js';
 import { sampleBiomeAt } from './biomes.js';
-import { buildTreeStructure } from './treeGenerator.js';
+import { buildTreeStructure, buildFallenLogStructure } from './treeGenerator.js';
 
 const CHUNK_SIZE = 16;
 const CHUNKS_PER_FRAME = 1;
 const UNLOAD_MARGIN_BLOCKS = 48;
-const TREE_CELL_SIZE = 12;
+const TREE_CELL_SIZE = 7;
 
 function keyOf(x, y, z) {
   return `${x},${y},${z}`;
@@ -70,6 +70,28 @@ export function generateProceduralWorld(
   const TALL_TOP_ID = idToType.length;
   idToType.push('tall_plant_top');
 
+  function baseBlockType(type) {
+    if (!type) return null;
+    if (type.endsWith('__x') || type.endsWith('__z')) {
+      return type.slice(0, -3);
+    }
+    return type;
+  }
+
+  for (const baseTrunk of [
+    'wood_trunk',
+    'wood_trunk_dry',
+    'wood_trunk_cedar',
+    'wood_trunk_birch',
+    'wood_trunk_aspen',
+  ]) {
+    for (const axis of ['x', 'z']) {
+      const variant = `${baseTrunk}__${axis}`;
+      typeToId.set(variant, idToType.length);
+      idToType.push(variant);
+    }
+  }
+
   const getId = (name) => typeToId.get(name) ?? 0;
 
   const WATER_ID = getId('water');
@@ -102,6 +124,13 @@ export function generateProceduralWorld(
   };
 
   const woodTrunkIds = new Set(Object.values(TREE_SPECIES_MAP).map((s) => s.trunkId));
+  for (const s of Object.values(TREE_SPECIES_MAP)) {
+    const baseName = idToType[s.trunkId];
+    s.trunkXId = getId(`${baseName}__x`);
+    s.trunkZId = getId(`${baseName}__z`);
+    woodTrunkIds.add(s.trunkXId);
+    woodTrunkIds.add(s.trunkZId);
+  }
   woodTrunkIds.add(getId('wood_trunk_full'));
   woodTrunkIds.add(getId('wood_trunk_dry_full'));
   woodTrunkIds.add(getId('wood_trunk_cedar_full'));
@@ -156,17 +185,20 @@ export function generateProceduralWorld(
   const instanceMatrix = new THREE.Matrix4();
 
   function getColumnHeight(x, z) {
-    const { biome, baseHeight, amp } = sampleBiomeAt(x, z, seed);
+    const { mountainBlend, baseHeight, amp } = sampleBiomeAt(x, z, seed, size);
     const localNoise = fbm2D(x * 0.018, z * 0.018, seed + 404, 3);
+    const norm = Math.min(1, Math.max(0, (localNoise - 0.22) / 0.56));
+    const regularHeight = baseHeight - 4 + norm * amp;
 
-    if (biome.id === 'mountains') {
+    if (mountainBlend > 0.01) {
       const ridgeRaw = fbm2D(x * 0.025, z * 0.025, seed + 909, 3);
       const ridge = Math.pow(1 - Math.abs(ridgeRaw * 2 - 1), 1.5);
-      return Math.min(maxHeight, Math.round(baseHeight + ridge * amp));
+      const mountainHeight = baseHeight + ridge * amp;
+      const blended = regularHeight * (1 - mountainBlend) + mountainHeight * mountainBlend;
+      return Math.min(maxHeight, Math.max(minHeight, Math.round(blended)));
     }
 
-    const norm = Math.min(1, Math.max(0, (localNoise - 0.22) / 0.56));
-    return Math.min(maxHeight, Math.max(minHeight, Math.round(baseHeight - 4 + norm * amp)));
+    return Math.min(maxHeight, Math.max(minHeight, Math.round(regularHeight)));
   }
 
   function isInBounds(x, z) {
@@ -193,15 +225,15 @@ export function generateProceduralWorld(
   function getTreeSpecInCell(cellX, cellZ) {
     const tx =
       cellX * TREE_CELL_SIZE +
-      3 +
-      Math.floor(cellHash(cellX, cellZ, seed + 611) * (TREE_CELL_SIZE - 6));
+      1 +
+      Math.floor(cellHash(cellX, cellZ, seed + 611) * (TREE_CELL_SIZE - 2));
     const tz =
       cellZ * TREE_CELL_SIZE +
-      3 +
-      Math.floor(cellHash(cellX, cellZ, seed + 719) * (TREE_CELL_SIZE - 6));
+      1 +
+      Math.floor(cellHash(cellX, cellZ, seed + 719) * (TREE_CELL_SIZE - 2));
     if (!isInBounds(tx, tz)) return null;
 
-    const { biome } = sampleBiomeAt(tx, tz, seed);
+    const { biome } = sampleBiomeAt(tx, tz, seed, size);
     const r = cellHash(cellX, cellZ, seed + 515);
     if (r > biome.treeChance) return null;
 
@@ -212,16 +244,59 @@ export function generateProceduralWorld(
     const species = pickSpeciesForBiome(biome, speciesRoll);
     const variantHash = cellHash(cellX, cellZ, seed + 911);
 
-    const trunkHeight =
-      species.name === 'cedar'
-        ? 8 + Math.floor(variantHash * 5) // 8..12
-        : species.name === 'dry'
-        ? 5 + Math.floor(variantHash * 3) // 5..7
-        : species.name === 'birch' || species.name === 'aspen'
-        ? 6 + Math.floor(variantHash * 4) // 6..9
-        : 6 + Math.floor(variantHash * 4); // 6..9
+    // Variedade de árvores menores (3-4 blocos) até árvores bem maiores (8-13 blocos)
+    const isSmall = variantHash < 0.28;
+    const trunkHeight = isSmall
+      ? 3 + Math.floor((variantHash / 0.28) * 2) // 3..4
+      : species.name === 'cedar'
+      ? 7 + Math.floor(variantHash * 6) // 7..12
+      : species.name === 'dry'
+      ? 5 + Math.floor(variantHash * 4) // 5..8
+      : 5 + Math.floor(variantHash * 6); // 5..10
 
     return { tx, tz, baseHeight, trunkHeight, species, variantHash };
+  }
+
+  function getFallenLogInCell(cellX, cellZ) {
+    const tx =
+      cellX * TREE_CELL_SIZE +
+      1 +
+      Math.floor(cellHash(cellX, cellZ, seed + 1311) * (TREE_CELL_SIZE - 2));
+    const tz =
+      cellZ * TREE_CELL_SIZE +
+      1 +
+      Math.floor(cellHash(cellX, cellZ, seed + 1419) * (TREE_CELL_SIZE - 2));
+    if (!isInBounds(tx, tz)) return null;
+
+    const { biome } = sampleBiomeAt(tx, tz, seed, size);
+    const r = cellHash(cellX, cellZ, seed + 1515);
+    if (r > (biome.fallenLogChance ?? 0.05)) return null;
+
+    const baseHeight = getColumnHeight(tx, tz);
+    if (baseHeight <= waterLevel || baseHeight >= stonePeakHeight - 1) return null;
+
+    const axis = cellHash(cellX, cellZ, seed + 1601) > 0.5 ? 'x' : 'z';
+    const length = 3 + Math.floor(cellHash(cellX, cellZ, seed + 1701) * 3); // 3..5
+    const dx = axis === 'x' ? 1 : 0;
+    const dz = axis === 'z' ? 1 : 0;
+
+    for (let i = 1; i < length; i++) {
+      const nx = tx + dx * i;
+      const nz = tz + dz * i;
+      if (!isInBounds(nx, nz) || getColumnHeight(nx, nz) !== baseHeight) {
+        return null;
+      }
+    }
+
+    const species = pickSpeciesForBiome(biome, cellHash(cellX, cellZ, seed + 1823));
+    return {
+      tx,
+      tz,
+      baseHeight,
+      length,
+      axis,
+      trunkAxisId: axis === 'x' ? species.trunkXId : species.trunkZId,
+    };
   }
 
   function localIndex(lx, y, lz) {
@@ -265,7 +340,7 @@ export function generateProceduralWorld(
       const lx = x - startX;
       for (let z = startZ; z < endZ; z++) {
         const lz = z - startZ;
-        const { biome } = sampleBiomeAt(x, z, seed);
+        const { biome } = sampleBiomeAt(x, z, seed, size);
         const height = getColumnHeight(x, z);
         const patchNoise = fbm2D(x * 0.045, z * 0.045, seed + 1234, 2);
 
@@ -311,7 +386,7 @@ export function generateProceduralWorld(
             if (height <= waterLevel) {
               id = patchNoise > 0.55 ? SOIL_GRAVEL_ID : SOIL_SAND_ID;
             } else {
-              id = patchNoise > 0.64 || biome.id === 'drylands' ? SOIL_DIRT_ID : DIRTY_ID;
+              id = SOIL_DIRT_ID;
             }
           } else {
             id = pickUndergroundRock(x, y, z);
@@ -387,8 +462,14 @@ export function generateProceduralWorld(
     for (let cxCell = minCellX; cxCell <= maxCellX; cxCell++) {
       for (let czCell = minCellZ; czCell <= maxCellZ; czCell++) {
         const tree = getTreeSpecInCell(cxCell, czCell);
-        if (!tree) continue;
-        buildTreeStructure(setTreeBlock, tree);
+        if (tree) {
+          buildTreeStructure(setTreeBlock, tree);
+          continue;
+        }
+        const fallenLog = getFallenLogInCell(cxCell, czCell);
+        if (fallenLog) {
+          buildFallenLogStructure(setTreeBlock, fallenLog);
+        }
       }
     }
 
@@ -467,7 +548,7 @@ export function generateProceduralWorld(
       const chunk = chunks.get(chunkKey(cx, cz));
       return chunk?.tallBaseMap.get(keyOf(bx, by, bz)) ?? null;
     }
-    return idToType[id] ?? null;
+    return baseBlockType(idToType[id] ?? null);
   }
 
   function disposeChunkMeshes(chunk) {
@@ -522,7 +603,7 @@ export function generateProceduralWorld(
       const nid = getLocalOrGlobalId(lx, y, lz);
       if (nid === 0) return false;
       if (nid === 255) return true;
-      const nType = idToType[nid];
+      const nType = baseBlockType(idToType[nid]);
       if (selfIsLeaves && registry[nType]?.isLeaves) return true;
       return Boolean(registry[nType]?.opaque);
     }
@@ -531,7 +612,7 @@ export function generateProceduralWorld(
       const nid = getLocalOrGlobalId(lx, y, lz);
       if (nid === 0) return false;
       if (nid === 255) return true;
-      return Boolean(registry[idToType[nid]]?.opaque);
+      return Boolean(registry[baseBlockType(idToType[nid])]?.opaque);
     }
 
     function computeVertexAO(lx, y, lz, dir, vx, vy, vz) {
@@ -606,7 +687,8 @@ export function generateProceduralWorld(
 
           const bx = startX + lx;
           const type = idToType[id];
-          const blockDef = registry[type];
+          const baseType = baseBlockType(type);
+          const blockDef = registry[baseType];
           if (!blockDef) continue;
 
           if (blockDef.isPlant) {
@@ -1018,12 +1100,12 @@ export function generateProceduralWorld(
     let id = chunk.grid[localIndex(lx, targetY, lz)];
     if (id === 0) return null;
 
-    let removedType = idToType[id];
+    let removedType = baseBlockType(idToType[id]);
     if (id === TALL_TOP_ID) {
       targetY = by - 1;
       id = chunk.grid[localIndex(lx, targetY, lz)];
       if (id === 0) return null;
-      removedType = idToType[id];
+      removedType = baseBlockType(idToType[id]);
     }
 
     if (!registry[removedType]?.breakable) {
@@ -1070,9 +1152,13 @@ export function generateProceduralWorld(
     return removedType;
   }
 
-  function placeBlock(bx, by, bz, type) {
+  function placeBlock(bx, by, bz, type, axis = 'y') {
     if (!isInBounds(bx, bz) || by < 0 || by > worldMaxY) return false;
-    const id = typeToId.get(type);
+    const orientedType =
+      (axis === 'x' || axis === 'z') && typeToId.has(`${type}__${axis}`)
+        ? `${type}__${axis}`
+        : type;
+    const id = typeToId.get(orientedType);
     if (!id) return false;
 
     const cx = Math.floor(bx / CHUNK_SIZE);
@@ -1101,7 +1187,7 @@ export function generateProceduralWorld(
     }
 
     chunk.grid[localIndex(lx, by, lz)] = id;
-    recordModification(bx, by, bz, type);
+    recordModification(bx, by, bz, orientedType);
     buildChunkMeshes(chunk);
     enqueueWaterAround(bx, by, bz);
     return true;
@@ -1171,7 +1257,7 @@ export function generateProceduralWorld(
       hasSolidBlock,
       isWaterAt,
       getBlockType,
-      getBiomeAt: (bx, bz) => sampleBiomeAt(bx, bz, seed),
+      getBiomeAt: (bx, bz) => sampleBiomeAt(bx, bz, seed, size),
       getColumnSurfaceY: (bx, bz) => (getColumnHeight(bx, bz) + 1) * blockSize,
       removeBlock,
       placeBlock,

@@ -4,9 +4,11 @@ export const BIOMES = {
   plains: {
     id: 'plains',
     label: 'Planície',
+    zone: 1,
     baseOffset: 54.5,
-    heightAmp: 5.5,
-    treeChance: 0.08,
+    heightAmp: 5.0,
+    treeChance: 0.06,
+    fallenLogChance: 0.03,
     plantChance: 0.09,
     fogColor: 0xc2dcc4,
     speciesWeights: [
@@ -16,55 +18,63 @@ export const BIOMES = {
   },
   forest: {
     id: 'forest',
-    label: 'Floresta',
-    baseOffset: 55.5,
+    label: 'Floresta Densa',
+    zone: 1,
+    baseOffset: 55.8,
     heightAmp: 8.5,
-    treeChance: 0.34,
+    treeChance: 0.68,
+    fallenLogChance: 0.14,
     plantChance: 0.08,
     fogColor: 0xc8d8b8,
     speciesWeights: [
-      { species: 'birch', weight: 0.45 },
+      { species: 'birch', weight: 0.42 },
       { species: 'aspen', weight: 0.35 },
-      { species: 'ash', weight: 0.2 },
-    ],
-  },
-  taiga: {
-    id: 'taiga',
-    label: 'Taiga',
-    baseOffset: 56.5,
-    heightAmp: 11.5,
-    treeChance: 0.32,
-    plantChance: 0.05,
-    fogColor: 0xb6cad4,
-    speciesWeights: [
-      { species: 'cedar', weight: 0.85 },
-      { species: 'birch', weight: 0.15 },
+      { species: 'ash', weight: 0.23 },
     ],
   },
   drylands: {
     id: 'drylands',
-    label: 'Terras Secas',
-    baseOffset: 55.0,
-    heightAmp: 7.5,
-    treeChance: 0.14,
-    plantChance: 0.04,
+    label: 'Terras Secas (Norte)',
+    zone: 2,
+    baseOffset: 55.2,
+    heightAmp: 8.0,
+    treeChance: 0.16,
+    fallenLogChance: 0.04,
+    plantChance: 0.035,
     fogColor: 0xd9cdb0,
     speciesWeights: [
       { species: 'dry', weight: 0.85 },
       { species: 'ash', weight: 0.15 },
     ],
   },
+  taiga: {
+    id: 'taiga',
+    label: 'Taiga Fria (Sul)',
+    zone: 3,
+    baseOffset: 56.5,
+    heightAmp: 11.5,
+    treeChance: 0.56,
+    fallenLogChance: 0.12,
+    plantChance: 0.05,
+    fogColor: 0xb6cad4,
+    speciesWeights: [
+      { species: 'cedar', weight: 0.82 },
+      { species: 'birch', weight: 0.18 },
+    ],
+  },
   mountains: {
     id: 'mountains',
-    label: 'Montanhas',
-    baseOffset: 61.0,
+    label: 'Montanhas Frias (Sul)',
+    zone: 3,
+    baseOffset: 61.5,
     heightAmp: 25.0,
-    treeChance: 0.12,
+    treeChance: 0.18,
+    fallenLogChance: 0.04,
     plantChance: 0.03,
     fogColor: 0xc5d2e0,
     speciesWeights: [
-      { species: 'cedar', weight: 0.6 },
-      { species: 'ash', weight: 0.4 },
+      { species: 'cedar', weight: 0.72 },
+      { species: 'ash', weight: 0.28 },
     ],
   },
 };
@@ -75,37 +85,68 @@ function smoothstep(edge0, edge1, x) {
 }
 
 /**
- * Determina o bioma predominante e os parâmetros suaves de relevo para (x, z)
- * usando ruído regional de temperatura, umidade e continentalidade (estilo BetterWorld).
+ * Zonas de geração (~1000 blocos cada) com transição suave:
+ * - Zona 2 (Norte, z < 1000): biomas mais quentes (Terras Secas)
+ * - Zona 1 (Centro, 1000 <= z < 2000): Planície (spawn) e Florestas Densas
+ * - Zona 3 (Sul, z >= 2000): biomas mais frios (Taiga e Montanhas Frias)
  */
-export function sampleBiomeAt(x, z, seed) {
-  const temp = fbm2D(x * 0.0045, z * 0.0045, seed + 101, 2);
-  const humid = fbm2D(x * 0.0045, z * 0.0045, seed + 202, 2);
-  const mountainNoise = fbm2D(x * 0.0065, z * 0.0065, seed + 303, 2);
+export function sampleBiomeAt(x, z, seed, worldSize = 3000) {
+  const zoneSize = worldSize / 3;
+  const northEnd = zoneSize;
+  const southStart = zoneSize * 2;
+  const transitionHalf = 140;
+
+  // Pequena ondulação orgânica na fronteira das zonas para não parecer linha reta
+  const borderWave = (fbm2D(x * 0.0025, z * 0.0025, seed + 55, 2) - 0.5) * 140;
+  const warpedZ = z + borderWave;
+
+  const northWeight = 1 - smoothstep(northEnd - transitionHalf, northEnd + transitionHalf, warpedZ);
+  const southWeight = smoothstep(southStart - transitionHalf, southStart + transitionHalf, warpedZ);
+  const centerWeight = Math.max(0, 1 - northWeight - southWeight);
+
+  const humid = fbm2D(x * 0.0042, z * 0.0042, seed + 202, 2);
+  const mountainNoise = fbm2D(x * 0.0055, z * 0.0055, seed + 303, 2);
+
+  // Mantém uma planície acolhedora ao redor do spawn central (worldSize/2, worldSize/2)
+  const spawnDist = Math.hypot(x - worldSize * 0.5, z - worldSize * 0.5);
+  const spawnPlainsBoost = 1 - smoothstep(75, 210, spawnDist);
+
+  const forestFactor = smoothstep(0.45, 0.59, humid) * (1 - spawnPlainsBoost * 0.85);
+  const centerBase =
+    BIOMES.plains.baseOffset * (1 - forestFactor) + BIOMES.forest.baseOffset * forestFactor;
+  const centerAmp =
+    BIOMES.plains.heightAmp * (1 - forestFactor) + BIOMES.forest.heightAmp * forestFactor;
+
+  const mountainFactor = smoothstep(0.55, 0.72, mountainNoise);
+  const southBase =
+    BIOMES.taiga.baseOffset * (1 - mountainFactor) +
+    (BIOMES.mountains.baseOffset - 4.5) * mountainFactor;
+  const southAmp =
+    BIOMES.taiga.heightAmp * (1 - mountainFactor) +
+    BIOMES.mountains.heightAmp * (0.55 + mountainFactor * 0.45) * mountainFactor;
+
+  const baseHeight =
+    centerBase * centerWeight +
+    BIOMES.drylands.baseOffset * northWeight +
+    southBase * southWeight;
+
+  const amp =
+    centerAmp * centerWeight +
+    BIOMES.drylands.heightAmp * northWeight +
+    southAmp * southWeight;
 
   let biome;
-  if (mountainNoise > 0.63) {
-    biome = BIOMES.mountains;
-  } else if (temp > 0.58 && humid < 0.46) {
+  if (northWeight >= centerWeight && northWeight >= southWeight) {
     biome = BIOMES.drylands;
-  } else if (temp < 0.42) {
-    biome = BIOMES.taiga;
-  } else if (humid > 0.53) {
-    biome = BIOMES.forest;
+  } else if (southWeight >= centerWeight && southWeight >= northWeight) {
+    biome = mountainNoise > 0.63 ? BIOMES.mountains : BIOMES.taiga;
   } else {
-    biome = BIOMES.plains;
+    biome = forestFactor > 0.5 ? BIOMES.forest : BIOMES.plains;
   }
-
-  // Suaviza a transição de altura para evitar degraus bruscos entre biomas
-  const mountainBlend = smoothstep(0.54, 0.72, mountainNoise);
-  const baseHeight = biome.baseOffset - (biome.id === 'mountains' ? 5.5 : 0);
-  const amp = biome.heightAmp * (biome.id === 'mountains' ? 0.55 + mountainBlend * 0.45 : 1);
 
   return {
     biome,
-    temp,
-    humid,
-    mountainBlend,
+    mountainBlend: mountainFactor * southWeight,
     baseHeight,
     amp,
   };

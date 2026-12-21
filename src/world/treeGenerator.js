@@ -120,7 +120,17 @@ export function buildTreeStructure(setBlock, tree) {
     return;
   }
 
-  // 4. Ash (Carvalho grande e ramificado estilo Better Trees oak/dark_oak)
+  // 4. Ash (Carvalho grande/ramificado ou árvore menor jovem)
+  const isSmall = trunkHeight <= 4;
+  if (isSmall) {
+    for (let y = baseHeight + 1; y <= topY; y++) {
+      setBlock(tx, y, tz, trunkId);
+    }
+    addLeafBlob(setBlock, tx, topY + 1, tz, 2, 1, 2, leafId, variantHash);
+    setBlock(tx, topY + 2, tz, leafId);
+    return;
+  }
+
   const isMassive = variantHash > 0.68;
   for (let y = baseHeight + 1; y <= topY; y++) {
     setBlock(tx, y, tz, trunkId);
@@ -157,4 +167,16 @@ export function buildTreeStructure(setBlock, tree) {
   }
 
   addLeafBlob(setBlock, tx, topY + 1, tz, isMassive ? 3 : 2, 2, isMassive ? 3 : 2, leafId, variantHash);
+}
+
+/**
+ * Gera um tronco caído na horizontal (ao longo de X ou Z).
+ */
+export function buildFallenLogStructure(setBlock, logSpec) {
+  const { tx, tz, baseHeight, length, axis, trunkAxisId } = logSpec;
+  const dx = axis === 'x' ? 1 : 0;
+  const dz = axis === 'z' ? 1 : 0;
+  for (let i = 0; i < length; i++) {
+    setBlock(tx + dx * i, baseHeight + 1, tz + dz * i, trunkAxisId);
+  }
 }

@@ -24,7 +24,7 @@ import {
   deleteSavedWorld,
 } from './world/worldStorage.js';
 
-const WORLD_SIZE = 1000;
+const WORLD_SIZE = 3000;
 const MIN_HEIGHT = 50;
 const MAX_HEIGHT = 86;
 const WATER_LEVEL = 54;
@@ -208,13 +208,17 @@ const viewDistanceValueEl = document.getElementById('view-distance-value');
 
 const inventoryModalEl = document.getElementById('inventory-modal');
 const inventoryGridEl = document.getElementById('inventory-grid');
+const armorSlotsEl = document.getElementById('armor-slots');
+const craftingListEl = document.getElementById('crafting-list');
+const craftingDetailEl = document.getElementById('crafting-detail');
+const statHealthEl = document.getElementById('stat-health-val');
+const statStaminaEl = document.getElementById('stat-stamina-val');
+const statDefenseEl = document.getElementById('stat-defense-val');
 const creativeCategoryTabsEl = document.getElementById('creative-category-tabs');
 const creativeCatalogEl = document.getElementById('creative-catalog');
 const tabInvBtn = document.getElementById('tab-inv-btn');
-const tabPlayerBtn = document.getElementById('tab-player-btn');
 const tabCreativeBtn = document.getElementById('tab-creative-btn');
 const invTabPanel = document.getElementById('inv-tab-panel');
-const playerTabPanel = document.getElementById('player-tab-panel');
 const creativeTabPanel = document.getElementById('creative-tab-panel');
 const playerPreviewCanvas = document.getElementById('player-preview-canvas');
 const closeInvBtn = document.getElementById('close-inv-btn');
@@ -245,6 +249,9 @@ function renderSurvivalBars() {
   const staminaPct = Math.max(0, Math.min(100, staminaValue));
   lifeFillEl.style.clipPath = `inset(0 ${(100 - lifePct).toFixed(1)}% 0 0)`;
   staminaFillEl.style.clipPath = `inset(0 ${(100 - staminaPct).toFixed(1)}% 0 0)`;
+  if (statHealthEl) statHealthEl.textContent = `${Math.round(health)}/${MAX_HEALTH}`;
+  if (statStaminaEl) statStaminaEl.textContent = `${Math.round(staminaValue)}/100`;
+  if (statDefenseEl) statDefenseEl.textContent = '0%';
 }
 
 function isPlayingActive() {
@@ -389,6 +396,9 @@ function showItemName(itemId, persistent = false) {
 const inventory = createInventorySystem({
   hotbarEl,
   inventoryGridEl,
+  armorSlotsEl,
+  craftingListEl,
+  craftingDetailEl,
   creativeCatalogEl,
   creativeCategoryTabsEl,
   creativeTabBtn: tabCreativeBtn,
@@ -415,17 +425,14 @@ function setInventoryTab(tab) {
   }
   activeInventoryTab = tab;
   tabInvBtn.classList.toggle('active', tab === 'inv');
-  tabPlayerBtn.classList.toggle('active', tab === 'player');
   tabCreativeBtn.classList.toggle('active', tab === 'creative');
 
   invTabPanel.style.display = tab === 'inv' ? '' : 'none';
-  playerTabPanel.style.display = tab === 'player' ? 'flex' : 'none';
   creativeTabPanel.style.display = tab === 'creative' ? '' : 'none';
-  playerPreview.setActive(isInventoryOpen && tab === 'player');
+  playerPreview.setActive(isInventoryOpen && tab === 'inv');
 }
 
 tabInvBtn.addEventListener('click', () => setInventoryTab('inv'));
-tabPlayerBtn.addEventListener('click', () => setInventoryTab('player'));
 tabCreativeBtn.addEventListener('click', () => setInventoryTab('creative'));
 
 const GAME_MODES = [
@@ -703,12 +710,16 @@ function handlePlaceBlock() {
   const selected = inventory.getSelectedItem();
   if (!selected) return;
 
-  const { prevBx, prevBy, prevBz } = targetBlock;
+  const { bx, bz, prevBx, prevBy, prevBz } = targetBlock;
   if (registry[selected.id]?.solid && player.overlapsBlock(prevBx, prevBy, prevBz)) {
     return;
   }
 
-  const placed = currentWorldData.placeBlock(prevBx, prevBy, prevBz, selected.id);
+  let axis = 'y';
+  if (prevBx !== bx) axis = 'x';
+  else if (prevBz !== bz) axis = 'z';
+
+  const placed = currentWorldData.placeBlock(prevBx, prevBy, prevBz, selected.id, axis);
   if (placed) {
     player.triggerSwing();
     inventory.consumeSelected();
@@ -1099,6 +1110,7 @@ function animate() {
   const delta = clock.getDelta();
   const elapsed = clock.elapsedTime;
   player.update(delta);
+  touchControls.syncFlyButtons();
   dayNightCycle.update(delta, camera, player.position);
 
   if (registry.water?.uniforms) {
@@ -1120,7 +1132,7 @@ function animate() {
     worldData: currentWorldData,
   });
 
-  if (isInventoryOpen && activeInventoryTab === 'player') {
+  if (isInventoryOpen && activeInventoryTab === 'inv') {
     playerPreview.render(delta);
   }
 
