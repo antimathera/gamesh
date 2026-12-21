@@ -14,8 +14,8 @@ export const BIOMES = {
     plantTint: [1.0, 1.0, 1.0],
     fogColor: 0xc2dcc4,
     speciesWeights: [
-      { species: 'ash', weight: 0.65 },
-      { species: 'aspen', weight: 0.35 },
+      { species: 'ash', mcGroup: 'oak', weight: 0.65 },
+      { species: 'aspen', mcGroup: 'birch', weight: 0.35 },
     ],
   },
   forest: {
@@ -31,9 +31,10 @@ export const BIOMES = {
     plantTint: [0.82, 1.0, 0.78],
     fogColor: 0xc8d8b8,
     speciesWeights: [
-      { species: 'birch', weight: 0.42 },
-      { species: 'aspen', weight: 0.35 },
-      { species: 'ash', weight: 0.23 },
+      { species: 'birch', mcGroup: 'birch', weight: 0.35 },
+      { species: 'aspen', mcGroup: 'dark_oak', weight: 0.28 },
+      { species: 'ash', mcGroup: 'oak', weight: 0.22 },
+      { species: 'ash', mcGroup: 'jungle', weight: 0.15 },
     ],
   },
   drylands: {
@@ -49,8 +50,8 @@ export const BIOMES = {
     plantTint: [1.1, 0.9, 0.52],
     fogColor: 0xd9cdb0,
     speciesWeights: [
-      { species: 'dry', weight: 0.85 },
-      { species: 'ash', weight: 0.15 },
+      { species: 'dry', mcGroup: 'acacia', weight: 0.85 },
+      { species: 'ash', mcGroup: 'oak', weight: 0.15 },
     ],
   },
   taiga: {
@@ -66,8 +67,8 @@ export const BIOMES = {
     plantTint: [0.72, 0.90, 0.85],
     fogColor: 0xb6cad4,
     speciesWeights: [
-      { species: 'cedar', weight: 0.82 },
-      { species: 'birch', weight: 0.18 },
+      { species: 'cedar', mcGroup: 'spruce', weight: 0.82 },
+      { species: 'birch', mcGroup: 'birch', weight: 0.18 },
     ],
   },
   mountains: {
@@ -83,8 +84,8 @@ export const BIOMES = {
     plantTint: [0.78, 0.90, 0.86],
     fogColor: 0xc5d2e0,
     speciesWeights: [
-      { species: 'cedar', weight: 0.72 },
-      { species: 'ash', weight: 0.28 },
+      { species: 'cedar', mcGroup: 'spruce', weight: 0.72 },
+      { species: 'ash', mcGroup: 'oak', weight: 0.28 },
     ],
   },
 };

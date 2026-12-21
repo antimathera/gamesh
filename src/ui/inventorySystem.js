@@ -1,5 +1,6 @@
 import { CREATIVE_CATEGORIES } from './itemIcons.js';
 import { POCKET_CRAFTING_RECIPES } from './craftingRecipes.js';
+import { t, getItemLabel, getCategoryLabel } from './i18n.js';
 
 export const HOTBAR_SIZE = 9;
 export const INVENTORY_SIZE = 20;
@@ -199,12 +200,13 @@ export function createInventorySystem({
       : 'inv-slot';
 
     if (item && itemIcons[item.id]) {
+      const itemLabel = getItemLabel(item.id, itemIcons[item.id].label);
       el.draggable = true;
-      el.title = itemIcons[item.id].label;
+      el.title = itemLabel;
 
       const img = document.createElement('img');
       img.src = itemIcons[item.id].dataUrl;
-      img.alt = itemIcons[item.id].label;
+      img.alt = itemLabel;
       img.draggable = false;
       el.appendChild(img);
 
@@ -263,7 +265,7 @@ export function createInventorySystem({
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `cat-tab${cat.id === activeCreativeCategory ? ' active' : ''}`;
-      btn.textContent = cat.label;
+      btn.textContent = getCategoryLabel(cat.id);
       btn.addEventListener('click', () => {
         activeCreativeCategory = cat.id;
         renderCreativeSection();
@@ -275,14 +277,15 @@ export function createInventorySystem({
     Object.values(itemIcons)
       .filter((item) => item.category === activeCreativeCategory)
       .forEach((item) => {
+        const itemLabel = getItemLabel(item.id, item.label);
         const el = document.createElement('div');
         el.className = 'inv-slot creative-source';
         el.draggable = true;
-        el.title = item.label;
+        el.title = itemLabel;
 
         const img = document.createElement('img');
         img.src = item.dataUrl;
-        img.alt = item.label;
+        img.alt = itemLabel;
         img.draggable = false;
 
         el.appendChild(img);
@@ -300,17 +303,18 @@ export function createInventorySystem({
 
   function renderArmorSlots() {
     if (!armorSlotsEl) return;
-    const labels = ['Capacete', 'Peitoral', 'Luvas', 'Botas'];
+    const labels = [t('armor_helmet'), t('armor_chest'), t('armor_gloves'), t('armor_boots')];
     const icons = ['🪖', '🛡', '🧤', '🥾'];
     armorSlotsEl.innerHTML = '';
     armorSlots.forEach((item, index) => {
       const el = document.createElement('div');
       el.className = 'inv-slot armor-slot';
-      el.title = `${labels[index]} (Armadura)`;
+      el.title = labels[index];
       if (item && itemIcons[item.id]) {
+        const itemLabel = getItemLabel(item.id, itemIcons[item.id].label);
         const img = document.createElement('img');
         img.src = itemIcons[item.id].dataUrl;
-        img.alt = itemIcons[item.id].label;
+        img.alt = itemLabel;
         el.appendChild(img);
       } else {
         const ph = document.createElement('span');
@@ -333,15 +337,16 @@ export function createInventorySystem({
     craftingListEl.innerHTML = '';
     for (const recipe of availableRecipes) {
       const outIcon = itemIcons[recipe.outputId];
+      const outLabel = getItemLabel(recipe.outputId, outIcon.label);
       const maxTimes = getMaxCraftable(recipe);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `inv-slot craft-recipe-slot${recipe.id === selectedRecipeId ? ' selected' : ''}${maxTimes > 0 ? ' craftable' : ''}`;
-      btn.title = outIcon.label;
+      btn.title = outLabel;
 
       const img = document.createElement('img');
       img.src = outIcon.dataUrl;
-      img.alt = outIcon.label;
+      img.alt = outLabel;
       btn.appendChild(img);
 
       if (recipe.outputCount > 1) {
@@ -363,11 +368,12 @@ export function createInventorySystem({
     if (!active) return;
 
     const outInfo = itemIcons[active.outputId];
+    const outLabel = getItemLabel(active.outputId, outInfo.label);
     const maxTimes = getMaxCraftable(active);
 
     const header = document.createElement('div');
     header.className = 'craft-detail-title';
-    header.textContent = `${outInfo.label}${active.outputCount > 1 ? ` (x${active.outputCount})` : ''}`;
+    header.textContent = `${outLabel}${active.outputCount > 1 ? ` (x${active.outputCount})` : ''}`;
     craftingDetailEl.appendChild(header);
 
     const body = document.createElement('div');
@@ -378,6 +384,7 @@ export function createInventorySystem({
     for (const ing of active.ingredients) {
       const ingInfo = itemIcons[ing.id];
       if (!ingInfo) continue;
+      const ingLabel = getItemLabel(ing.id, ingInfo.label);
       const have = countItem(ing.id);
       const ok = have >= ing.count;
       const row = document.createElement('div');
@@ -387,14 +394,14 @@ export function createInventorySystem({
       iconWrap.className = 'inv-slot craft-ing-icon';
       const img = document.createElement('img');
       img.src = ingInfo.dataUrl;
-      img.alt = ingInfo.label;
+      img.alt = ingLabel;
       iconWrap.appendChild(img);
 
       const textWrap = document.createElement('div');
       textWrap.className = 'craft-ing-text';
       const nameEl = document.createElement('div');
       nameEl.className = 'craft-ing-name';
-      nameEl.textContent = ingInfo.label;
+      nameEl.textContent = ingLabel;
       const countEl = document.createElement('div');
       countEl.className = `craft-ing-count ${ok ? 'ok' : 'missing'}`;
       countEl.textContent = `${have}/${ing.count}`;
@@ -410,7 +417,7 @@ export function createInventorySystem({
     previewBox.className = 'craft-output-preview';
     const previewImg = document.createElement('img');
     previewImg.src = outInfo.dataUrl;
-    previewImg.alt = outInfo.label;
+    previewImg.alt = outLabel;
     previewBox.appendChild(previewImg);
 
     body.appendChild(ingList);
@@ -423,7 +430,7 @@ export function createInventorySystem({
     const craftOneBtn = document.createElement('button');
     craftOneBtn.type = 'button';
     craftOneBtn.className = 'craft-btn primary';
-    craftOneBtn.textContent = 'Criar';
+    craftOneBtn.textContent = t('craft_btn');
     craftOneBtn.disabled = maxTimes < 1;
     craftOneBtn.addEventListener('click', () => craftRecipe(active, 1));
 
@@ -440,7 +447,7 @@ export function createInventorySystem({
     const craftAllBtn = document.createElement('button');
     craftAllBtn.type = 'button';
     craftAllBtn.className = 'craft-btn';
-    craftAllBtn.textContent = 'Tudo';
+    craftAllBtn.textContent = t('craft_all');
     craftAllBtn.disabled = maxTimes < 1;
     craftAllBtn.addEventListener('click', () => craftRecipe(active, maxTimes));
 

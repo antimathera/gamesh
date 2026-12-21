@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -1294,9 +1294,9 @@
       <div class="clean-menu-panel">
         <img class="menu-logo" src="./UI/antimathera.png" alt="Antimathera" />
         <div class="clean-menu-list">
-          <button id="main-play-btn" class="clean-menu-btn primary" type="button">Jogar</button>
+          <button id="main-play-btn" class="clean-menu-btn primary" type="button" data-i18n="play">Play</button>
           <div class="clean-menu-divider"></div>
-          <button id="main-settings-btn" class="clean-menu-btn" type="button">Configurações</button>
+          <button id="main-settings-btn" class="clean-menu-btn" type="button" data-i18n="settings">Settings</button>
         </div>
       </div>
     </div>
@@ -1304,20 +1304,20 @@
     <!-- Submenu de Mundos (limite de 3 mundos salvos) -->
     <div id="worlds-modal" class="modal-backdrop">
       <div class="settings-panel">
-        <h2 class="panel-title">Mundos</h2>
-        <div id="worlds-count-label" class="worlds-subtitle">0 / 3 mundos salvos</div>
+        <h2 class="panel-title" data-i18n="worlds">Worlds</h2>
+        <div id="worlds-count-label" class="worlds-subtitle">0 / 3 saved worlds</div>
         <div id="worlds-list"></div>
         <div class="world-create-row">
           <input
             id="new-world-name-input"
             type="text"
             maxlength="24"
-            placeholder="Nome do novo mundo (opcional)"
+            placeholder="New world name (optional)"
           />
-          <button id="create-world-btn" class="world-play-btn" type="button">Criar Mundo</button>
+          <button id="create-world-btn" class="world-play-btn" type="button" data-i18n="create_world">Create World</button>
         </div>
         <div class="panel-footer">
-          <button id="worlds-back-btn" class="footer-action-btn" type="button">Voltar</button>
+          <button id="worlds-back-btn" class="footer-action-btn" type="button" data-i18n="back">Back</button>
         </div>
       </div>
     </div>
@@ -1327,15 +1327,15 @@
       <div class="clean-menu-panel">
         <img class="menu-logo" src="./UI/antimathera.png" alt="Antimathera" />
         <div class="clean-menu-list">
-          <button id="resume-btn" class="clean-menu-btn primary" type="button">
-            Voltar ao Jogo
+          <button id="resume-btn" class="clean-menu-btn primary" type="button" data-i18n="resume">
+            Resume Game
           </button>
           <div class="clean-menu-divider"></div>
-          <button id="open-map-btn" class="clean-menu-btn" type="button">Mapa</button>
-          <button id="settings-btn" class="clean-menu-btn" type="button">Configurações</button>
+          <button id="open-map-btn" class="clean-menu-btn" type="button" data-i18n="map">Map</button>
+          <button id="settings-btn" class="clean-menu-btn" type="button" data-i18n="settings">Settings</button>
           <div class="clean-menu-divider"></div>
-          <button id="quit-to-menu-btn" class="clean-menu-btn" type="button">
-            Sair para o Menu Inicial
+          <button id="quit-to-menu-btn" class="clean-menu-btn" type="button" data-i18n="quit_to_menu">
+            Quit to Main Menu
           </button>
         </div>
       </div>
@@ -1344,41 +1344,49 @@
     <!-- Configurações (estilo Hytale) -->
     <div id="settings-modal" class="modal-backdrop">
       <div class="settings-panel">
-        <h2 class="panel-title">Configurações</h2>
+        <h2 class="panel-title" data-i18n="settings">Settings</h2>
         <div class="hytale-tabs">
-          <button id="set-tab-general" class="hytale-tab active" type="button">Geral</button>
-          <button id="set-tab-camera" class="hytale-tab" type="button">Câmera</button>
-          <button id="set-tab-video" class="hytale-tab" type="button">Vídeo</button>
+          <button id="set-tab-general" class="hytale-tab active" type="button" data-i18n="tab_general">General</button>
+          <button id="set-tab-camera" class="hytale-tab" type="button" data-i18n="tab_camera">Camera</button>
+          <button id="set-tab-video" class="hytale-tab" type="button" data-i18n="tab_video">Video</button>
         </div>
 
         <div id="settings-panel-general" class="settings-body">
-          <div class="setting-section-label">Jogabilidade</div>
+          <div class="setting-section-label" data-i18n="sec_gameplay">Gameplay</div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Modo de Jogo</span>
+            <span class="setting-bar-label" data-i18n="lbl_language">Language</span>
+            <div class="setting-bar-control">
+              <button id="lang-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="lang-value-label" class="cycle-value">English</span>
+              <button id="lang-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label" data-i18n="lbl_gamemode">Game Mode</span>
             <div class="setting-bar-control">
               <button id="mode-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
-              <span id="mode-value-label" class="cycle-value">Sobrevivência</span>
+              <span id="mode-value-label" class="cycle-value">Survival</span>
               <button id="mode-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Horário (Dia / Noite)</span>
+            <span class="setting-bar-label" data-i18n="lbl_time">Time (Day / Night)</span>
             <div class="setting-bar-control">
               <button id="time-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
-              <span id="time-value-label" class="cycle-value">Ciclo Auto</span>
+              <span id="time-value-label" class="cycle-value">Auto Cycle</span>
               <button id="time-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Pulo Automático</span>
+            <span class="setting-bar-label" data-i18n="lbl_autojump">Auto-Jump</span>
             <div class="setting-bar-control">
               <button id="autojump-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
-              <span id="autojump-value-label" class="cycle-value">Ligado</span>
+              <span id="autojump-value-label" class="cycle-value">On</span>
               <button id="autojump-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Controles na Tela</span>
+            <span class="setting-bar-label" data-i18n="lbl_touch">On-Screen Controls</span>
             <div class="setting-bar-control">
               <button id="touch-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
               <span id="touch-value-label" class="cycle-value">Auto</span>
@@ -1388,9 +1396,9 @@
         </div>
 
         <div id="settings-panel-camera" class="settings-body" style="display: none">
-          <div class="setting-section-label">Ponto de Vista</div>
+          <div class="setting-section-label" data-i18n="sec_viewpoint">Viewpoint</div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Distância da Câmera</span>
+            <span class="setting-bar-label" data-i18n="lbl_camera_dist">Camera Distance</span>
             <div class="setting-bar-control slider-control">
               <input
                 id="viewpoint-slider"
@@ -1401,15 +1409,15 @@
                 step="0.1"
                 value="0"
               />
-              <span id="viewpoint-value" class="slider-readout">1ª Pessoa</span>
+              <span id="viewpoint-value" class="slider-readout">1st Person</span>
             </div>
           </div>
         </div>
 
         <div id="settings-panel-video" class="settings-body" style="display: none">
-          <div class="setting-section-label">Gráficos e Atmosfera</div>
+          <div class="setting-section-label" data-i18n="sec_graphics">Graphics &amp; Atmosphere</div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Campo de Visão</span>
+            <span class="setting-bar-label" data-i18n="lbl_fov">View Distance</span>
             <div class="setting-bar-control slider-control">
               <input
                 id="view-distance-slider"
@@ -1424,49 +1432,49 @@
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Iluminação</span>
+            <span class="setting-bar-label" data-i18n="lbl_lighting">Lighting</span>
             <div class="setting-bar-control">
               <button id="light-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
-              <span id="light-value-label" class="cycle-value">Média</span>
+              <span id="light-value-label" class="cycle-value">Medium</span>
               <button id="light-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Nuvens</span>
+            <span class="setting-bar-label" data-i18n="lbl_clouds">Clouds</span>
             <div class="setting-bar-control">
               <button id="clouds-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
-              <span id="clouds-value-label" class="cycle-value">Ligadas</span>
+              <span id="clouds-value-label" class="cycle-value">On</span>
               <button id="clouds-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Névoa</span>
+            <span class="setting-bar-label" data-i18n="lbl_fog">Fog</span>
             <div class="setting-bar-control">
               <button id="fog-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
-              <span id="fog-value-label" class="cycle-value">Ligada</span>
+              <span id="fog-value-label" class="cycle-value">On</span>
               <button id="fog-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Movimento de Folhas e Gramas</span>
+            <span class="setting-bar-label" data-i18n="lbl_wind">Leaves &amp; Grass Wind</span>
             <div class="setting-bar-control">
               <button id="wind-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
-              <span id="wind-value-label" class="cycle-value">Ligado</span>
+              <span id="wind-value-label" class="cycle-value">On</span>
               <button id="wind-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Tamanho da Interface</span>
+            <span class="setting-bar-label" data-i18n="lbl_uiscale">Interface Size</span>
             <div class="setting-bar-control">
               <button id="uiscale-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
-              <span id="uiscale-value-label" class="cycle-value">Pequena</span>
+              <span id="uiscale-value-label" class="cycle-value">Small</span>
               <button id="uiscale-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
         </div>
 
         <div class="panel-footer">
-          <button id="settings-back-btn" class="footer-action-btn" type="button">Voltar</button>
+          <button id="settings-back-btn" class="footer-action-btn" type="button" data-i18n="back">Back</button>
         </div>
       </div>
     </div>
@@ -1474,32 +1482,32 @@
     <!-- Inventário (Layout 2 colunas: Player + Armadura + Status | Pocket Crafting + 20 slots) -->
     <div id="inventory-modal" class="modal-backdrop">
       <div class="inv-card">
-        <button id="close-inv-btn" class="close-x-btn" type="button" aria-label="Fechar">✕</button>
+        <button id="close-inv-btn" class="close-x-btn" type="button" aria-label="Close">✕</button>
         <div class="inv-tabs">
-          <button id="tab-inv-btn" class="hytale-tab active" type="button">Inventário</button>
-          <button id="tab-creative-btn" class="hytale-tab" type="button" style="display: none">
-            Criativo
+          <button id="tab-inv-btn" class="hytale-tab active" type="button" data-i18n="tab_inventory">Inventory</button>
+          <button id="tab-creative-btn" class="hytale-tab" type="button" style="display: none" data-i18n="tab_creative">
+            Creative
           </button>
         </div>
         <div id="inv-tab-panel">
           <div class="inv-layout-grid">
             <div class="inv-left-col">
-              <div class="inv-subpanel-title">Personagem &amp; Armadura</div>
+              <div class="inv-subpanel-title" data-i18n="sec_char_armor">Character &amp; Armor</div>
               <div class="player-armor-row">
                 <div id="armor-slots"></div>
                 <canvas id="player-preview-canvas" width="142" height="170"></canvas>
               </div>
               <div class="inv-stats-box">
                 <div class="inv-stat-item">
-                  <span>Vida</span>
+                  <span data-i18n="stat_health">Health</span>
                   <strong id="stat-health-val">100/100</strong>
                 </div>
                 <div class="inv-stat-item">
-                  <span>Stamina</span>
+                  <span data-i18n="stat_stamina">Stamina</span>
                   <strong id="stat-stamina-val">100/100</strong>
                 </div>
                 <div class="inv-stat-item">
-                  <span>Defesa</span>
+                  <span data-i18n="stat_defense">Defense</span>
                   <strong id="stat-defense-val">0%</strong>
                 </div>
               </div>
@@ -1507,14 +1515,14 @@
 
             <div class="inv-right-col">
               <div class="inv-subpanel">
-                <div class="inv-subpanel-title">Pocket Crafting</div>
+                <div class="inv-subpanel-title" data-i18n="sec_crafting">Pocket Crafting</div>
                 <div class="crafting-split">
                   <div id="crafting-list"></div>
                   <div id="crafting-detail"></div>
                 </div>
               </div>
               <div class="inv-subpanel">
-                <div class="inv-subpanel-title">Inventário</div>
+                <div class="inv-subpanel-title" data-i18n="sec_inventory">Inventory</div>
                 <div id="inventory-grid"></div>
               </div>
             </div>
@@ -1530,18 +1538,18 @@
     <!-- Mapa Explorado (M) -->
     <div id="map-modal" class="modal-backdrop">
       <div class="map-panel">
-        <button id="close-map-btn" class="close-x-btn" type="button" aria-label="Fechar">✕</button>
-        <h2 class="panel-title">Mapa</h2>
+        <button id="close-map-btn" class="close-x-btn" type="button" aria-label="Close">✕</button>
+        <h2 class="panel-title" data-i18n="map">Map</h2>
         <div class="map-canvas-wrap">
           <canvas id="world-map-canvas" width="460" height="320"></canvas>
-          <span class="map-compass-label map-compass-n">Norte</span>
-          <span class="map-compass-label map-compass-s">Sul</span>
-          <span class="map-compass-label map-compass-w">Oeste</span>
-          <span class="map-compass-label map-compass-e">Este</span>
+          <span class="map-compass-label map-compass-n" data-i18n="compass_n">North</span>
+          <span class="map-compass-label map-compass-s" data-i18n="compass_s">South</span>
+          <span class="map-compass-label map-compass-w" data-i18n="compass_w">West</span>
+          <span class="map-compass-label map-compass-e" data-i18n="compass_e">East</span>
         </div>
         <div class="map-toolbar">
           <button id="map-zoom-out-btn" class="craft-btn" type="button">−</button>
-          <button id="map-center-btn" class="craft-btn primary" type="button">Centralizar</button>
+          <button id="map-center-btn" class="craft-btn primary" type="button" data-i18n="map_center">Center</button>
           <button id="map-zoom-in-btn" class="craft-btn" type="button">+</button>
         </div>
       </div>
@@ -1550,13 +1558,13 @@
     <!-- Confirmação de Exclusão de Mundo -->
     <div id="confirm-delete-modal" class="modal-backdrop">
       <div class="prompt-box">
-        <h2 class="panel-title" style="margin: 0">Excluir Mundo</h2>
+        <h2 class="panel-title" style="margin: 0" data-i18n="delete_world_title">Delete World</h2>
         <div id="confirm-delete-msg" class="prompt-message">
-          Tem certeza que deseja eliminar este mapa?
+          Are you sure you want to delete this world?
         </div>
         <div class="prompt-buttons">
-          <button id="confirm-delete-cancel" class="craft-btn" type="button">Cancelar</button>
-          <button id="confirm-delete-ok" class="craft-btn primary" type="button">Excluir</button>
+          <button id="confirm-delete-cancel" class="craft-btn" type="button" data-i18n="cancel">Cancel</button>
+          <button id="confirm-delete-ok" class="craft-btn primary" type="button" data-i18n="delete_btn">Delete</button>
         </div>
       </div>
     </div>
@@ -1568,28 +1576,28 @@
         <div class="loading-bar-track">
           <div id="loading-bar-fill" class="loading-bar-fill"></div>
         </div>
-        <div id="loading-text" class="loading-text">Carregando mundo...</div>
+        <div id="loading-text" class="loading-text" data-i18n="loading_world">Loading world...</div>
       </div>
     </div>
 
     <!-- Notificação de Controles na Tela -->
     <div id="controls-prompt-modal" class="modal-backdrop">
       <div class="prompt-box">
-        <h2 class="panel-title" style="margin: 0">Controles na Tela</h2>
-        <div class="prompt-message">
-          Deseja jogar com os controles na tela ligados ou ocultos?
+        <h2 class="panel-title" style="margin: 0" data-i18n="controls_prompt_title">On-Screen Controls</h2>
+        <div class="prompt-message" data-i18n="controls_prompt_msg">
+          Do you want to play with on-screen controls enabled or hidden?
         </div>
         <div class="prompt-buttons">
-          <button id="prompt-controls-on" class="craft-btn primary" type="button">
-            Controles Ligados
+          <button id="prompt-controls-on" class="craft-btn primary" type="button" data-i18n="controls_on">
+            Controls On
           </button>
-          <button id="prompt-controls-off" class="craft-btn" type="button">
-            Controles Ocultos
+          <button id="prompt-controls-off" class="craft-btn" type="button" data-i18n="controls_off">
+            Controls Hidden
           </button>
         </div>
         <label class="prompt-check-row">
           <input id="prompt-dont-show-again" type="checkbox" />
-          <span>Não mostrar esta notificação outras vezes</span>
+          <span data-i18n="dont_show_again">Do not show this notification again</span>
         </label>
       </div>
     </div>

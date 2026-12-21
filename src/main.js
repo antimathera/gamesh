@@ -5,6 +5,7 @@ import { generateProceduralWorld } from './world/worldGenerator.js';
 import { createPlayerController } from './player/playerController.js';
 import { createPlayerModel } from './player/playerModel.js';
 import { loadDynamicSkyCubemap, loadNightSkyCubemap } from './world/skyCubemap.js';
+import { loadTreeStructures } from './world/mcstructureLoader.js';
 import { createDayNightCycle } from './world/dayNightCycle.js';
 import { createBetterClouds } from './world/betterClouds.js';
 import { createEnhancedFog } from './world/enhancedFog.js';
@@ -14,6 +15,7 @@ import { createInventorySystem } from './ui/inventorySystem.js';
 import { createPlayerPreview } from './ui/playerPreview.js';
 import { createTouchControls } from './ui/touchControls.js';
 import { createWorldMapViewer } from './ui/worldMap.js';
+import { getLang, setLang, t, getItemLabel } from './ui/i18n.js';
 import { createDestroyOverlay } from './world/destroyOverlay.js';
 import { createItemDropManager } from './world/itemDrops.js';
 import { createLeafParticleSystem } from './world/leafParticles.js';
@@ -180,6 +182,9 @@ const settingsPanelVideo = document.getElementById('settings-panel-video');
 const modePrevBtn = document.getElementById('mode-prev-btn');
 const modeNextBtn = document.getElementById('mode-next-btn');
 const modeValueLabel = document.getElementById('mode-value-label');
+const langPrevBtn = document.getElementById('lang-prev-btn');
+const langNextBtn = document.getElementById('lang-next-btn');
+const langValueLabel = document.getElementById('lang-value-label');
 const timePrevBtn = document.getElementById('time-prev-btn');
 const timeNextBtn = document.getElementById('time-next-btn');
 const timeValueLabel = document.getElementById('time-value-label');
@@ -306,6 +311,7 @@ const [registry, dayCubemap, nightCubemap] = await Promise.all([
   loadBlockRegistry(),
   loadDynamicSkyCubemap(512),
   loadNightSkyCubemap(512),
+  loadTreeStructures(),
 ]);
 
 const blockSize = registry.grass.blockSize;
@@ -411,7 +417,7 @@ function showItemName(itemId, persistent = false) {
     clearTimeout(itemNameTimer);
     itemNameTimer = null;
   }
-  const label = itemId && itemIcons[itemId] ? itemIcons[itemId].label : '';
+  const label = itemId && itemIcons[itemId] ? getItemLabel(itemId, itemIcons[itemId].label) : '';
   if (!label) {
     hotbarItemNameEl.classList.remove('visible');
     return;
@@ -468,15 +474,15 @@ tabInvBtn.addEventListener('click', () => setInventoryTab('inv'));
 tabCreativeBtn.addEventListener('click', () => setInventoryTab('creative'));
 
 const GAME_MODES = [
-  { id: 'survival', label: 'Sobrevivência' },
-  { id: 'creative', label: 'Criativo' },
-  { id: 'spectator', label: 'Espectador' },
+  { id: 'survival', key: 'mode_survival' },
+  { id: 'creative', key: 'mode_creative' },
+  { id: 'spectator', key: 'mode_spectator' },
 ];
 
 function setGameMode(nextMode) {
   gameMode = nextMode;
   const entry = GAME_MODES.find((m) => m.id === nextMode) ?? GAME_MODES[0];
-  modeValueLabel.textContent = entry.label;
+  modeValueLabel.textContent = t(entry.key);
 
   if (nextMode === 'survival') {
     health = MAX_HEALTH;
@@ -517,16 +523,16 @@ const rayDir = new THREE.Vector3();
 const eyeOrigin = new THREE.Vector3();
 
 const LIGHTING_PRESETS = {
-  low: { label: 'Fraca', shadowsEnabled: false, mapSize: 512, shadowDistance: 0 },
-  medium: { label: 'Média', shadowsEnabled: true, mapSize: 1024, shadowDistance: 44 },
-  high: { label: 'Forte', shadowsEnabled: true, mapSize: 2048, shadowDistance: 64 },
+  low: { key: 'light_low', shadowsEnabled: false, mapSize: 512, shadowDistance: 0 },
+  medium: { key: 'light_medium', shadowsEnabled: true, mapSize: 1024, shadowDistance: 44 },
+  high: { key: 'light_high', shadowsEnabled: true, mapSize: 2048, shadowDistance: 64 },
 };
 const LIGHTING_ORDER = ['low', 'medium', 'high'];
 
 function setLightingQuality(quality) {
   lightingQuality = quality;
   const preset = LIGHTING_PRESETS[quality] ?? LIGHTING_PRESETS.medium;
-  lightValueLabel.textContent = preset.label;
+  lightValueLabel.textContent = t(preset.key);
 
   renderer.shadowMap.enabled = preset.shadowsEnabled;
   dirLight.castShadow = preset.shadowsEnabled;
@@ -647,13 +653,13 @@ confirmDeleteOkBtn.addEventListener('click', () => {
 
 function renderWorldsList() {
   const worlds = loadSavedWorlds();
-  worldsCountLabel.textContent = `${worlds.length} / ${MAX_SAVED_WORLDS} mundos salvos`;
+  worldsCountLabel.textContent = t('worlds_count', { count: worlds.length, max: MAX_SAVED_WORLDS });
   const atLimit = worlds.length >= MAX_SAVED_WORLDS;
   createWorldBtn.disabled = atLimit;
   newWorldNameInput.disabled = atLimit;
   newWorldNameInput.placeholder = atLimit
-    ? 'Limite de 3 mundos atingido (exclua um)'
-    : 'Nome do novo mundo (opcional)';
+    ? t('world_limit_placeholder')
+    : t('world_name_placeholder');
 
   worldsListEl.innerHTML = '';
   if (worlds.length === 0) {
@@ -661,7 +667,7 @@ function renderWorldsList() {
     empty.className = 'worlds-subtitle';
     empty.style.margin = '12px 0';
     empty.style.color = '#f29e12';
-    empty.textContent = 'Nenhum mundo salvo ainda. Crie um abaixo!';
+    empty.textContent = t('worlds_empty');
     worldsListEl.appendChild(empty);
     return;
   }
@@ -677,8 +683,8 @@ function renderWorldsList() {
     nameEl.textContent = world.name;
     const metaEl = document.createElement('div');
     metaEl.className = 'world-card-meta';
-    const modeLabel = GAME_MODES.find((m) => m.id === world.gameMode)?.label ?? 'Sobrevivência';
-    metaEl.textContent = `${modeLabel} • Seed ${world.seed}`;
+    const modeEntry = GAME_MODES.find((m) => m.id === world.gameMode) ?? GAME_MODES[0];
+    metaEl.textContent = `${t(modeEntry.key)} • Seed ${world.seed}`;
     info.appendChild(nameEl);
     info.appendChild(metaEl);
 
@@ -688,17 +694,17 @@ function renderWorldsList() {
     const playBtn = document.createElement('button');
     playBtn.className = 'world-play-btn';
     playBtn.type = 'button';
-    playBtn.textContent = 'Jogar';
+    playBtn.textContent = t('play');
     playBtn.addEventListener('click', () => loadAndEnterWorld(world));
 
     const delBtn = document.createElement('button');
     delBtn.className = 'world-delete-btn';
     delBtn.type = 'button';
     delBtn.textContent = '✕';
-    delBtn.title = 'Excluir mundo';
+    delBtn.title = t('delete_btn');
     delBtn.addEventListener('click', () => {
       pendingDeleteWorld = world;
-      confirmDeleteMsgEl.textContent = `Tem certeza que deseja eliminar o mapa "${world.name}"? Esta ação não pode ser desfeita.`;
+      confirmDeleteMsgEl.textContent = t('delete_world_msg', { name: world.name });
       confirmDeleteModalEl.classList.add('open');
     });
 
@@ -836,37 +842,83 @@ const touchControls = createTouchControls({
 
 let touchModeSetting = 'auto'; // 'auto' | 'on' | 'off'
 const TOUCH_MODES = [
-  { id: 'auto', label: 'Auto' },
-  { id: 'on', label: 'Mostrar' },
-  { id: 'off', label: 'Ocultar' },
+  { id: 'auto', key: 'touch_auto' },
+  { id: 'on', key: 'touch_on' },
+  { id: 'off', key: 'touch_off' },
 ];
 
 function setTouchMode(mode) {
   touchModeSetting = mode;
-  const entry = TOUCH_MODES.find((t) => t.id === mode) ?? TOUCH_MODES[0];
-  touchValueLabel.textContent = entry.label;
+  const entry = TOUCH_MODES.find((tMode) => tMode.id === mode) ?? TOUCH_MODES[0];
+  touchValueLabel.textContent = t(entry.key);
   const enableTouch = mode === 'on' || (mode === 'auto' && touchControls.isTouchDevice);
   touchControls.setEnabled(enableTouch);
 }
 
 const UI_SCALES = [
-  { id: 'small', label: 'Pequena', scale: '0.82' },
-  { id: 'medium', label: 'Média', scale: '0.95' },
-  { id: 'large', label: 'Grande', scale: '1.12' },
+  { id: 'small', key: 'scale_small', scale: '0.82' },
+  { id: 'medium', key: 'scale_medium', scale: '0.95' },
+  { id: 'large', key: 'scale_large', scale: '1.12' },
 ];
 
 function setUiScale(scaleId) {
   uiScaleSetting = scaleId;
   const entry = UI_SCALES.find((s) => s.id === scaleId) ?? UI_SCALES[1];
-  uiscaleValueLabel.textContent = entry.label;
+  uiscaleValueLabel.textContent = t(entry.key);
   document.documentElement.style.setProperty('--ui-scale', entry.scale);
 }
 
 function setAutoJumpEnabled(enabled) {
   autoJumpEnabled = enabled;
-  autojumpValueLabel.textContent = enabled ? 'Ligado' : 'Desligado';
+  autojumpValueLabel.textContent = enabled ? t('on') : t('off');
   player.setAutoJump(enabled);
 }
+
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  langValueLabel.textContent = t('lang_name');
+
+  const modeEntry = GAME_MODES.find((m) => m.id === gameMode) ?? GAME_MODES[0];
+  modeValueLabel.textContent = t(modeEntry.key);
+
+  const timeEntry = TIME_MODES.find((tm) => tm.id === timeMode) ?? TIME_MODES[0];
+  timeValueLabel.textContent = t(timeEntry.key);
+
+  const lightPreset = LIGHTING_PRESETS[lightingQuality] ?? LIGHTING_PRESETS.medium;
+  lightValueLabel.textContent = t(lightPreset.key);
+
+  const touchEntry = TOUCH_MODES.find((tm) => tm.id === touchModeSetting) ?? TOUCH_MODES[0];
+  touchValueLabel.textContent = t(touchEntry.key);
+
+  const scaleEntry = UI_SCALES.find((s) => s.id === uiScaleSetting) ?? UI_SCALES[1];
+  uiscaleValueLabel.textContent = t(scaleEntry.key);
+
+  autojumpValueLabel.textContent = autoJumpEnabled ? t('on') : t('off');
+  cloudsValueLabel.textContent = cloudsEnabled ? t('on_fem') : t('off_fem');
+  fogValueLabel.textContent = fogEnabled ? t('on_fem') : t('off_fem');
+  windValueLabel.textContent = foliageWindEnabled ? t('on') : t('off');
+
+  const vpVal = parseFloat(viewpointSlider.value);
+  if (Math.abs(vpVal) < 0.05) {
+    viewpointValueEl.textContent = t('first_person');
+  }
+
+  inventory.renderAll();
+  if (worldsModalEl.classList.contains('open')) {
+    renderWorldsList();
+  }
+}
+
+function toggleLanguage() {
+  const next = getLang() === 'en' ? 'pt' : 'en';
+  setLang(next);
+  applyTranslations();
+}
+
+langPrevBtn.addEventListener('click', toggleLanguage);
+langNextBtn.addEventListener('click', toggleLanguage);
 
 touchPrevBtn.addEventListener('click', () => {
   setTouchMode(cycleList(TOUCH_MODES.map((t) => t.id), touchModeSetting, -1));
@@ -884,6 +936,9 @@ uiscalePrevBtn.addEventListener('click', () => {
 uiscaleNextBtn.addEventListener('click', () => {
   setUiScale(cycleList(UI_SCALES.map((s) => s.id), uiScaleSetting, 1));
 });
+
+setLang(getLang());
+applyTranslations();
 
 setTouchMode('auto');
 setAutoJumpEnabled(true);
@@ -994,7 +1049,12 @@ mainPlayBtn.addEventListener('click', () => {
 });
 
 createWorldBtn.addEventListener('click', () => {
-  const record = createSavedWorldRecord(newWorldNameInput.value, gameMode, timeMode);
+  const defaultName = t('default_world_name', { n: loadSavedWorlds().length + 1 });
+  const record = createSavedWorldRecord(
+    newWorldNameInput.value || defaultName,
+    gameMode,
+    timeMode
+  );
   if (!record) return;
   newWorldNameInput.value = '';
   saveWorldRecord(record);
@@ -1041,15 +1101,15 @@ setTabCamera.addEventListener('click', () => setSettingsTab('camera'));
 setTabVideo.addEventListener('click', () => setSettingsTab('video'));
 
 const TIME_MODES = [
-  { id: 'auto', label: 'Ciclo Auto' },
-  { id: 'day', label: 'Dia' },
-  { id: 'night', label: 'Noite' },
+  { id: 'auto', key: 'time_auto' },
+  { id: 'day', key: 'time_day' },
+  { id: 'night', key: 'time_night' },
 ];
 
 function setTimeMode(mode) {
   timeMode = mode;
-  const entry = TIME_MODES.find((t) => t.id === mode) ?? TIME_MODES[0];
-  timeValueLabel.textContent = entry.label;
+  const entry = TIME_MODES.find((tm) => tm.id === mode) ?? TIME_MODES[0];
+  timeValueLabel.textContent = t(entry.key);
   dayNightCycle.setCycleMode(mode);
   dayNightCycle.update(0, camera, player.position);
   renderer.shadowMap.needsUpdate = true;
@@ -1057,19 +1117,19 @@ function setTimeMode(mode) {
 
 function setCloudsEnabled(enabled) {
   cloudsEnabled = enabled;
-  cloudsValueLabel.textContent = enabled ? 'Ligadas' : 'Desligadas';
+  cloudsValueLabel.textContent = enabled ? t('on_fem') : t('off_fem');
   betterClouds.setEnabled(enabled);
 }
 
 function setFogEnabled(enabled) {
   fogEnabled = enabled;
-  fogValueLabel.textContent = enabled ? 'Ligada' : 'Desligada';
+  fogValueLabel.textContent = enabled ? t('on_fem') : t('off_fem');
   enhancedFog.setEnabled(enabled);
 }
 
 function setFoliageWindEnabled(enabled) {
   foliageWindEnabled = enabled;
-  windValueLabel.textContent = enabled ? 'Ligado' : 'Desligado';
+  windValueLabel.textContent = enabled ? t('on') : t('off');
   foliageWindUniforms.uWindEnabled.value = enabled ? 1.0 : 0.0;
 }
 
@@ -1110,7 +1170,7 @@ viewpointSlider.addEventListener('input', () => {
   const val = parseFloat(viewpointSlider.value);
   player.setCameraOffset(val);
   if (Math.abs(val) < 0.05) {
-    viewpointValueEl.textContent = '1ª Pessoa';
+    viewpointValueEl.textContent = t('first_person');
   } else if (val < 0) {
     viewpointValueEl.textContent = `${val.toFixed(1)}`;
   } else {

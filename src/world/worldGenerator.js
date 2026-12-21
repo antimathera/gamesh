@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { fbm2D, valueNoise3D } from './noise.js';
 import { sampleBiomeAt } from './biomes.js';
 import { buildTreeStructure, buildFallenLogStructure } from './treeGenerator.js';
+import { getTreeLibrary } from './mcstructureLoader.js';
 
 const CHUNK_SIZE = 16;
 const CHUNKS_PER_FRAME = 1;
@@ -218,10 +219,13 @@ export function generateProceduralWorld(
     for (const entry of biome.speciesWeights) {
       acc += entry.weight;
       if (roll <= acc) {
-        return TREE_SPECIES_MAP[entry.species];
+        return {
+          ...TREE_SPECIES_MAP[entry.species],
+          mcGroup: entry.mcGroup || 'oak',
+        };
       }
     }
-    return TREE_SPECIES_MAP.ash;
+    return { ...TREE_SPECIES_MAP.ash, mcGroup: 'oak' };
   }
 
   function getTreeSpecInCell(cellX, cellZ) {
@@ -448,10 +452,10 @@ export function generateProceduralWorld(
       }
     }
 
-    const minCellX = Math.floor((startX - 4) / TREE_CELL_SIZE);
-    const maxCellX = Math.floor((endX + 4) / TREE_CELL_SIZE);
-    const minCellZ = Math.floor((startZ - 4) / TREE_CELL_SIZE);
-    const maxCellZ = Math.floor((endZ + 4) / TREE_CELL_SIZE);
+    const minCellX = Math.floor((startX - 12) / TREE_CELL_SIZE);
+    const maxCellX = Math.floor((endX + 12) / TREE_CELL_SIZE);
+    const minCellZ = Math.floor((startZ - 12) / TREE_CELL_SIZE);
+    const maxCellZ = Math.floor((endZ + 12) / TREE_CELL_SIZE);
 
     function setTreeBlock(bx, by, bz, blockId) {
       if (bx < startX || bx >= endX || bz < startZ || bz >= endZ || by < 0 || by > worldMaxY) {
@@ -476,11 +480,41 @@ export function generateProceduralWorld(
       }
     }
 
+    const treeLib = getTreeLibrary();
     for (let cxCell = minCellX; cxCell <= maxCellX; cxCell++) {
       for (let czCell = minCellZ; czCell <= maxCellZ; czCell++) {
         const tree = getTreeSpecInCell(cxCell, czCell);
         if (tree) {
-          buildTreeStructure(setTreeBlock, tree);
+          const variants = treeLib[tree.species.mcGroup];
+          if (variants && variants.length > 0) {
+            const picked = variants[Math.floor(tree.variantHash * variants.length) % variants.length];
+            const rot = Math.floor(cellHash(cxCell, czCell, seed + 2021) * 4) % 4;
+            for (const b of picked.blocks) {
+              let rx = b.dx;
+              let rz = b.dz;
+              let bType = b.type;
+              if (rot === 1) {
+                rx = -b.dz;
+                rz = b.dx;
+                if (bType.endsWith('__x')) bType = `${bType.slice(0, -3)}__z`;
+                else if (bType.endsWith('__z')) bType = `${bType.slice(0, -3)}__x`;
+              } else if (rot === 2) {
+                rx = -b.dx;
+                rz = -b.dz;
+              } else if (rot === 3) {
+                rx = b.dz;
+                rz = -b.dx;
+                if (bType.endsWith('__x')) bType = `${bType.slice(0, -3)}__z`;
+                else if (bType.endsWith('__z')) bType = `${bType.slice(0, -3)}__x`;
+              }
+              const bid = getId(bType);
+              if (bid) {
+                setTreeBlock(tree.tx + rx, tree.baseHeight + b.dy, tree.tz + rz, bid);
+              }
+            }
+          } else {
+            buildTreeStructure(setTreeBlock, tree);
+          }
           continue;
         }
         const fallenLog = getFallenLogInCell(cxCell, czCell);
