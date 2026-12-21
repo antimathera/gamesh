@@ -1,8 +1,9 @@
 /**
- * Controles touch para dispositivos móveis:
- * - Joystick virtual (canto inferior esquerdo) com corrida automática ao empurrar ao máximo
- * - Arraste na tela para girar a câmera (multi-touch independente dos botões)
- * - Botões de ação (Quebrar, Colocar, Pular/Voar 2x, Descer, Inventário e Pausa)
+ * Controles touch para celular:
+ * - Detecção automática de celular vs computador
+ * - D-Pad direcional (Cima, Baixo, Esquerda, Direita) + botão circular central (clicar = pular, segurar = descer, 2x = voar)
+ * - Toque na tela = colocar bloco | Segurar na tela = quebrar bloco | Arrastar na tela = girar câmera
+ * - Botão E ao lado direito da hotbar
  */
 export function createTouchControls({
   containerEl,
@@ -14,42 +15,87 @@ export function createTouchControls({
   onToggleInventory,
   onOpenPause,
 }) {
-  const isTouchDevice =
-    'ontouchstart' in window || (navigator.maxTouchPoints ?? 0) > 0;
+  const hasTouch = 'ontouchstart' in window || (navigator.maxTouchPoints ?? 0) > 0;
+  const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const isMobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const isTouchDevice = hasTouch && (isCoarsePointer || isMobileUA);
 
   let enabled = isTouchDevice;
   let inGameplay = false;
 
-  const joystickZone = document.getElementById('touch-joystick-zone');
-  const joystickKnob = document.getElementById('touch-joystick-knob');
-  const jumpBtn = document.getElementById('touch-jump-btn');
-  const descendBtn = document.getElementById('touch-descend-btn');
-  const breakBtn = document.getElementById('touch-break-btn');
-  const placeBtn = document.getElementById('touch-place-btn');
+  const upBtn = document.getElementById('dpad-up');
+  const downBtn = document.getElementById('dpad-down');
+  const leftBtn = document.getElementById('dpad-left');
+  const rightBtn = document.getElementById('dpad-right');
+  const centerBtn = document.getElementById('dpad-center');
   const invBtn = document.getElementById('touch-inv-btn');
   const pauseBtn = document.getElementById('touch-pause-btn');
 
-  let joystickTouchId = null;
-  let lookTouchId = null;
+  const dpadState = {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+  };
+
+  let lastUpTapTime = 0;
+  let dpadSprint = false;
+  let lastCenterTapTime = 0;
+  let centerHoldTimer = null;
+
+  // Controle de toque na tela (olhar / quebrar / colocar)
+  let screenTouchId = null;
+  let touchStartX = 0;
+  let touchStartY = 0;
   let lastLookX = 0;
   let lastLookY = 0;
-  let lastJumpTapTime = 0;
+  let movedDistance = 0;
+  let isHoldingBreak = false;
+  let holdTimer = null;
+
+  function syncDpadMove() {
+    const moveX = (dpadState.right ? 1 : 0) - (dpadState.left ? 1 : 0);
+    const moveY = (dpadState.up ? 1 : 0) - (dpadState.down ? 1 : 0);
+    player.setTouchInput({
+      moveX,
+      moveY,
+      sprint: dpadSprint && dpadState.up,
+    });
+  }
 
   function updateVisibility() {
     const show = enabled && inGameplay;
     containerEl.style.display = show ? 'block' : 'none';
+    invBtn.style.display = show ? 'flex' : 'none';
     player.setTouchActive(show);
     if (!show) {
       resetInputs();
     }
   }
 
-  function resetInputs() {
-    joystickTouchId = null;
-    lookTouchId = null;
-    if (joystickKnob) {
-      joystickKnob.style.transform = 'translate(-50%, -50%)';
+  function clearScreenHold() {
+    if (holdTimer) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
     }
+    if (isHoldingBreak) {
+      isHoldingBreak = false;
+      onBreakEnd?.();
+    }
+  }
+
+  function resetInputs() {
+    dpadState.up = false;
+    dpadState.down = false;
+    dpadState.left = false;
+    dpadState.right = false;
+    dpadSprint = false;
+    screenTouchId = null;
+    if (centerHoldTimer) {
+      clearTimeout(centerHoldTimer);
+      centerHoldTimer = null;
+    }
+    clearScreenHold();
     player.setTouchInput({
       moveX: 0,
       moveY: 0,
@@ -57,89 +103,101 @@ export function createTouchControls({
       descend: false,
       sprint: false,
     });
-    onBreakEnd?.();
   }
 
-  function updateJoystick(clientX, clientY) {
-    const rect = joystickZone.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxRadius = rect.width * 0.42;
+  function bindDirButton(btn, key) {
+    btn.addEventListener(
+      'touchstart',
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (key === 'up') {
+          const now = performance.now();
+          if (now - lastUpTapTime <= 300) {
+            dpadSprint = true;
+          }
+          lastUpTapTime = now;
+        }
+        dpadState[key] = true;
+        btn.classList.add('pressed');
+        syncDpadMove();
+      },
+      { passive: false }
+    );
 
-    let dx = clientX - cx;
-    let dy = clientY - cy;
-    const dist = Math.hypot(dx, dy);
-
-    if (dist > maxRadius) {
-      dx = (dx / dist) * maxRadius;
-      dy = (dy / dist) * maxRadius;
-    }
-
-    joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-
-    const normX = dx / maxRadius;
-    const normY = -dy / maxRadius;
-    const sprinting = normY > 0.82 && dist / maxRadius > 0.85;
-
-    player.setTouchInput({
-      moveX: normX,
-      moveY: normY,
-      sprint: sprinting,
-    });
+    const endHandler = (e) => {
+      e.preventDefault();
+      dpadState[key] = false;
+      if (key === 'up') dpadSprint = false;
+      btn.classList.remove('pressed');
+      syncDpadMove();
+    };
+    btn.addEventListener('touchend', endHandler, { passive: false });
+    btn.addEventListener('touchcancel', endHandler, { passive: false });
   }
 
-  joystickZone.addEventListener(
+  bindDirButton(upBtn, 'up');
+  bindDirButton(downBtn, 'down');
+  bindDirButton(leftBtn, 'left');
+  bindDirButton(rightBtn, 'right');
+
+  // Botão circular central: clicar = pula | clicar e segurar = desce | 2x = alterna voo no Criativo
+  centerBtn.addEventListener(
     'touchstart',
     (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (joystickTouchId !== null) return;
-      const touch = e.changedTouches[0];
-      joystickTouchId = touch.identifier;
-      updateJoystick(touch.clientX, touch.clientY);
+      centerBtn.classList.add('pressed');
+
+      const now = performance.now();
+      if (now - lastCenterTapTime <= 300) {
+        player.toggleFly();
+      }
+      lastCenterTapTime = now;
+
+      player.setTouchInput({ jump: true, descend: false });
+
+      if (centerHoldTimer) clearTimeout(centerHoldTimer);
+      centerHoldTimer = setTimeout(() => {
+        player.setTouchInput({ jump: false, descend: true });
+      }, 240);
     },
     { passive: false }
   );
 
-  joystickZone.addEventListener(
-    'touchmove',
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      for (const touch of e.changedTouches) {
-        if (touch.identifier === joystickTouchId) {
-          updateJoystick(touch.clientX, touch.clientY);
-          break;
-        }
-      }
-    },
-    { passive: false }
-  );
-
-  function endJoystick(e) {
-    for (const touch of e.changedTouches) {
-      if (touch.identifier === joystickTouchId) {
-        joystickTouchId = null;
-        joystickKnob.style.transform = 'translate(-50%, -50%)';
-        player.setTouchInput({ moveX: 0, moveY: 0, sprint: false });
-        break;
-      }
+  function stopCenterBtn(e) {
+    e.preventDefault();
+    centerBtn.classList.remove('pressed');
+    if (centerHoldTimer) {
+      clearTimeout(centerHoldTimer);
+      centerHoldTimer = null;
     }
+    player.setTouchInput({ jump: false, descend: false });
   }
+  centerBtn.addEventListener('touchend', stopCenterBtn, { passive: false });
+  centerBtn.addEventListener('touchcancel', stopCenterBtn, { passive: false });
 
-  joystickZone.addEventListener('touchend', endJoystick);
-  joystickZone.addEventListener('touchcancel', endJoystick);
-
-  // Rotação da câmera por arraste na tela
+  // Interação direta na tela: arrastar = câmera | segurar = quebrar | tocar = colocar
   domElement.addEventListener(
     'touchstart',
     (e) => {
       if (!enabled || !inGameplay) return;
-      if (lookTouchId !== null) return;
+      if (screenTouchId !== null) return;
       const touch = e.changedTouches[0];
-      lookTouchId = touch.identifier;
+      screenTouchId = touch.identifier;
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
       lastLookX = touch.clientX;
       lastLookY = touch.clientY;
+      movedDistance = 0;
+
+      clearScreenHold();
+      holdTimer = setTimeout(() => {
+        if (screenTouchId !== null && movedDistance < 12) {
+          isHoldingBreak = true;
+          onBreakStart?.();
+        }
+      }, 260);
     },
     { passive: true }
   );
@@ -147,13 +205,19 @@ export function createTouchControls({
   domElement.addEventListener(
     'touchmove',
     (e) => {
-      if (!enabled || !inGameplay || lookTouchId === null) return;
+      if (!enabled || !inGameplay || screenTouchId === null) return;
       for (const touch of e.changedTouches) {
-        if (touch.identifier === lookTouchId) {
+        if (touch.identifier === screenTouchId) {
           const dx = touch.clientX - lastLookX;
           const dy = touch.clientY - lastLookY;
           lastLookX = touch.clientX;
           lastLookY = touch.clientY;
+          movedDistance = Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY);
+
+          if (movedDistance >= 12 && !isHoldingBreak && holdTimer) {
+            clearTimeout(holdTimer);
+            holdTimer = null;
+          }
           player.applyTouchLook(dx, dy);
           break;
         }
@@ -162,82 +226,22 @@ export function createTouchControls({
     { passive: true }
   );
 
-  function endLook(e) {
+  function endScreenTouch(e) {
     for (const touch of e.changedTouches) {
-      if (touch.identifier === lookTouchId) {
-        lookTouchId = null;
+      if (touch.identifier === screenTouchId) {
+        const wasTap = !isHoldingBreak && movedDistance < 12;
+        clearScreenHold();
+        screenTouchId = null;
+        if (wasTap && enabled && inGameplay) {
+          onPlace?.();
+        }
         break;
       }
     }
   }
 
-  domElement.addEventListener('touchend', endLook);
-  domElement.addEventListener('touchcancel', endLook);
-
-  // Botões de ação touch
-  jumpBtn.addEventListener(
-    'touchstart',
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const now = performance.now();
-      if (now - lastJumpTapTime <= 300) {
-        player.toggleFly();
-      }
-      lastJumpTapTime = now;
-      player.setTouchInput({ jump: true });
-    },
-    { passive: false }
-  );
-
-  function stopJump(e) {
-    e.preventDefault();
-    player.setTouchInput({ jump: false });
-  }
-  jumpBtn.addEventListener('touchend', stopJump, { passive: false });
-  jumpBtn.addEventListener('touchcancel', stopJump, { passive: false });
-
-  descendBtn.addEventListener(
-    'touchstart',
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      player.setTouchInput({ descend: true });
-    },
-    { passive: false }
-  );
-  function stopDescend(e) {
-    e.preventDefault();
-    player.setTouchInput({ descend: false });
-  }
-  descendBtn.addEventListener('touchend', stopDescend, { passive: false });
-  descendBtn.addEventListener('touchcancel', stopDescend, { passive: false });
-
-  breakBtn.addEventListener(
-    'touchstart',
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      onBreakStart?.();
-    },
-    { passive: false }
-  );
-  function stopBreak(e) {
-    e.preventDefault();
-    onBreakEnd?.();
-  }
-  breakBtn.addEventListener('touchend', stopBreak, { passive: false });
-  breakBtn.addEventListener('touchcancel', stopBreak, { passive: false });
-
-  placeBtn.addEventListener(
-    'touchstart',
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      onPlace?.();
-    },
-    { passive: false }
-  );
+  domElement.addEventListener('touchend', endScreenTouch);
+  domElement.addEventListener('touchcancel', endScreenTouch);
 
   invBtn.addEventListener(
     'touchstart',

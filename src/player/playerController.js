@@ -37,6 +37,7 @@ export function createPlayerController(
   let lastSpacePressTime = 0;
   let isThirdPerson = false;
   let fallPeakY = null;
+  let autoJump = true;
   let useStamina = true;
   let stamina = 100;
   let staminaExhausted = false;
@@ -470,12 +471,14 @@ export function createPlayerController(
     }
 
     const nextPos = position.clone();
+    let blockedHorizontally = false;
 
     // Eixo X
     nextPos.x += velocity.x * dt;
     if (!collidesAt(nextPos)) {
       position.x = nextPos.x;
     } else {
+      blockedHorizontally = true;
       if (inWater && wantsJump && !collidesAt(nextPos.clone().setY(position.y + 1.05 * blockSize))) {
         velocity.y = Math.max(velocity.y, JUMP_SPEED * 0.85 * blockSize);
       }
@@ -488,10 +491,23 @@ export function createPlayerController(
     if (!collidesAt(nextPos)) {
       position.z = nextPos.z;
     } else {
+      blockedHorizontally = true;
       if (inWater && wantsJump && !collidesAt(nextPos.clone().setY(position.y + 1.05 * blockSize))) {
         velocity.y = Math.max(velocity.y, JUMP_SPEED * 0.85 * blockSize);
       }
       velocity.z = 0;
+    }
+
+    // Pulo automático ao encontrar degrau de 1 bloco livre acima
+    if (autoJump && blockedHorizontally && onGround && !inWater && !isFlying && isMovingHoriz) {
+      const stepCheck = position.clone();
+      stepCheck.x += moveDir.x * 0.35 * blockSize;
+      stepCheck.z += moveDir.z * 0.35 * blockSize;
+      stepCheck.y += 1.05 * blockSize;
+      if (!collidesAt(stepCheck)) {
+        velocity.y = JUMP_SPEED * blockSize;
+        onGround = false;
+      }
     }
 
     // Eixo Y
@@ -574,6 +590,9 @@ export function createPlayerController(
     setCameraOffset,
     setCanFly,
     setSpectatorMode,
+    setAutoJump: (val) => {
+      autoJump = Boolean(val);
+    },
     setTouchActive: (val) => {
       isTouchActive = Boolean(val);
     },

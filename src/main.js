@@ -138,6 +138,7 @@ const underwaterEl = document.getElementById('underwater-overlay');
 const survivalBarsEl = document.getElementById('survival-bars');
 const lifeFillEl = document.getElementById('life-fill');
 const staminaFillEl = document.getElementById('stamina-fill');
+const hotbarWrapperEl = document.getElementById('hotbar-wrapper');
 const hotbarEl = document.getElementById('hotbar');
 const hotbarItemNameEl = document.getElementById('hotbar-item-name');
 
@@ -180,6 +181,12 @@ const touchPrevBtn = document.getElementById('touch-prev-btn');
 const touchNextBtn = document.getElementById('touch-next-btn');
 const touchValueLabel = document.getElementById('touch-value-label');
 const touchControlsEl = document.getElementById('touch-controls');
+const autojumpPrevBtn = document.getElementById('autojump-prev-btn');
+const autojumpNextBtn = document.getElementById('autojump-next-btn');
+const autojumpValueLabel = document.getElementById('autojump-value-label');
+const uiscalePrevBtn = document.getElementById('uiscale-prev-btn');
+const uiscaleNextBtn = document.getElementById('uiscale-next-btn');
+const uiscaleValueLabel = document.getElementById('uiscale-value-label');
 
 const viewpointSlider = document.getElementById('viewpoint-slider');
 const viewpointValueEl = document.getElementById('viewpoint-value');
@@ -211,6 +218,8 @@ const MAX_HEALTH = 100;
 let health = MAX_HEALTH;
 let staminaValue = 100;
 let lightingQuality = 'medium'; // 'low' | 'medium' | 'high'
+let autoJumpEnabled = true;
+let uiScaleSetting = 'medium'; // 'small' | 'medium' | 'large'
 
 function renderSurvivalBars() {
   if (inMainMenu || gameMode !== 'survival') {
@@ -239,7 +248,7 @@ function updateCrosshair() {
 }
 
 function updateHudVisibility() {
-  hotbarEl.style.display = !inMainMenu && gameMode !== 'spectator' ? 'flex' : 'none';
+  hotbarWrapperEl.style.display = !inMainMenu && gameMode !== 'spectator' ? 'flex' : 'none';
   renderSurvivalBars();
   updateCrosshair();
 }
@@ -596,8 +605,8 @@ const touchControls = createTouchControls({
 let touchModeSetting = 'auto'; // 'auto' | 'on' | 'off'
 const TOUCH_MODES = [
   { id: 'auto', label: 'Auto' },
-  { id: 'on', label: 'Ligado' },
-  { id: 'off', label: 'Desligado' },
+  { id: 'on', label: 'Mostrar' },
+  { id: 'off', label: 'Ocultar' },
 ];
 
 function setTouchMode(mode) {
@@ -608,12 +617,45 @@ function setTouchMode(mode) {
   touchControls.setEnabled(enableTouch);
 }
 
+const UI_SCALES = [
+  { id: 'small', label: 'Pequena', scale: '0.82' },
+  { id: 'medium', label: 'Média', scale: '0.95' },
+  { id: 'large', label: 'Grande', scale: '1.12' },
+];
+
+function setUiScale(scaleId) {
+  uiScaleSetting = scaleId;
+  const entry = UI_SCALES.find((s) => s.id === scaleId) ?? UI_SCALES[1];
+  uiscaleValueLabel.textContent = entry.label;
+  document.documentElement.style.setProperty('--ui-scale', entry.scale);
+}
+
+function setAutoJumpEnabled(enabled) {
+  autoJumpEnabled = enabled;
+  autojumpValueLabel.textContent = enabled ? 'Ligado' : 'Desligado';
+  player.setAutoJump(enabled);
+}
+
 touchPrevBtn.addEventListener('click', () => {
   setTouchMode(cycleList(TOUCH_MODES.map((t) => t.id), touchModeSetting, -1));
 });
 touchNextBtn.addEventListener('click', () => {
   setTouchMode(cycleList(TOUCH_MODES.map((t) => t.id), touchModeSetting, 1));
 });
+
+autojumpPrevBtn.addEventListener('click', () => setAutoJumpEnabled(!autoJumpEnabled));
+autojumpNextBtn.addEventListener('click', () => setAutoJumpEnabled(!autoJumpEnabled));
+
+uiscalePrevBtn.addEventListener('click', () => {
+  setUiScale(cycleList(UI_SCALES.map((s) => s.id), uiScaleSetting, -1));
+});
+uiscaleNextBtn.addEventListener('click', () => {
+  setUiScale(cycleList(UI_SCALES.map((s) => s.id), uiScaleSetting, 1));
+});
+
+setTouchMode('auto');
+setAutoJumpEnabled(true);
+setUiScale('medium');
 
 function toggleInventory(forceOpen) {
   if (inMainMenu) return;

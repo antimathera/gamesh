@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-// 5 minutos de dia (300s) + 5 minutos de noite (300s) = 600s por ciclo completo
-const FULL_CYCLE_SECONDS = 600;
+// 15 minutos de ciclo completo (7.5 min dia + 7.5 min noite)
+const FULL_CYCLE_SECONDS = 900;
 
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -136,31 +136,31 @@ export function createDayNightCycle({
   skyBox.scale.set(skyScale, skyScale, skyScale);
   scene.add(skyBox);
 
-  // Sol (Sun.png branco tingido de amarelo/dourado)
+  // Sol (Sun.png branco tingido de amarelo/dourado, respeitando depthTest para não atravessar blocos)
   const sunTexture = loadCelestialTexture('./Sun.png');
   const sunMat = new THREE.MeshBasicMaterial({
     map: sunTexture,
     color: 0xffe670,
     transparent: true,
     depthWrite: false,
-    depthTest: false,
+    depthTest: true,
     fog: false,
   });
-  const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(16 * blockSize, 16 * blockSize), sunMat);
+  const sunMesh = new THREE.Mesh(new THREE.PlaneGeometry(11 * blockSize, 11 * blockSize), sunMat);
   sunMesh.renderOrder = -1;
   sunMesh.frustumCulled = false;
   scene.add(sunMesh);
 
-  // Lua (Moon_Full.png original)
+  // Lua (Moon_Full.png original, respeitando depthTest para não atravessar blocos)
   const moonTexture = loadCelestialTexture('./Moon_Full.png');
   const moonMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(11 * blockSize, 11 * blockSize),
+    new THREE.PlaneGeometry(7.5 * blockSize, 7.5 * blockSize),
     new THREE.MeshBasicMaterial({
       map: moonTexture,
       color: 0xffffff,
       transparent: true,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       fog: false,
     })
   );
@@ -218,7 +218,7 @@ export function createDayNightCycle({
       camera.position.z + sunDir.z * orbitRadius
     );
     sunMesh.lookAt(camera.position);
-    sunMesh.visible = sunDir.y > -0.22;
+    sunMesh.visible = sunDir.y > -0.06;
 
     moonMesh.position.set(
       camera.position.x - sunDir.x * orbitRadius,
@@ -226,7 +226,7 @@ export function createDayNightCycle({
       camera.position.z - sunDir.z * orbitRadius
     );
     moonMesh.lookAt(camera.position);
-    moonMesh.visible = -sunDir.y > -0.22;
+    moonMesh.visible = -sunDir.y > -0.06;
 
     const dayFactor = smoothstep(-0.14, 0.2, sunY);
     const nightMix = 1 - dayFactor;

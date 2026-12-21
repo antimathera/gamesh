@@ -6,6 +6,9 @@
     <title>Antimathera — Mundo Procedural</title>
     <link rel="icon" type="image/png" href="./UI/antimathera.png" />
     <style>
+      :root {
+        --ui-scale: 0.95;
+      }
       html,
       body {
         margin: 0;
@@ -69,20 +72,21 @@
       /* Barras de Vida e Stamina (modo Sobrevivência) */
       #survival-bars {
         position: fixed;
-        bottom: 84px;
+        bottom: calc(68px * var(--ui-scale) + 10px);
         left: 50%;
-        transform: translateX(-50%);
+        transform: translateX(-50%) scale(var(--ui-scale));
+        transform-origin: bottom center;
         display: flex;
         align-items: center;
-        gap: 14px;
+        gap: 12px;
         pointer-events: none;
         user-select: none;
         z-index: 15;
       }
       .stat-bar {
         position: relative;
-        width: 224px;
-        height: 17px;
+        width: 190px;
+        height: 14px;
       }
       .stat-bar img {
         position: absolute;
@@ -98,18 +102,18 @@
         transition: clip-path 0.08s linear;
       }
 
-      /* Hotbar de 9 slots */
+      /* Hotbar de 9 slots + botão E ao lado direito */
       #hotbar-item-name {
         position: fixed;
-        bottom: 112px;
+        bottom: calc(92px * var(--ui-scale) + 10px);
         left: 50%;
         transform: translateX(-50%);
-        padding: 4px 12px;
+        padding: 3px 10px;
         border-radius: 4px;
         background: rgba(10, 10, 11, 0.9);
         border: 1px solid #5e1508;
         color: #f8d838;
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 600;
         letter-spacing: 0.4px;
         pointer-events: none;
@@ -121,27 +125,33 @@
       #hotbar-item-name.visible {
         opacity: 1;
       }
-      #hotbar {
+      #hotbar-wrapper {
         position: fixed;
-        bottom: 18px;
+        bottom: 14px;
         left: 50%;
-        transform: translateX(-50%);
+        transform: translateX(-50%) scale(var(--ui-scale));
+        transform-origin: bottom center;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        z-index: 30;
+      }
+      #hotbar {
         display: flex;
         gap: 2px;
-        padding: 4px;
+        padding: 3px;
         border-radius: 6px;
         background: rgba(10, 10, 11, 0.78);
         border: 1px solid #5e1508;
         backdrop-filter: blur(6px);
         box-shadow: 0 8px 24px rgba(10, 10, 11, 0.65);
         user-select: none;
-        z-index: 30;
       }
       .hotbar-slot,
       .inv-slot {
         position: relative;
-        width: 52px;
-        height: 52px;
+        width: 44px;
+        height: 44px;
         border: 0;
         background-color: transparent;
         background-image: url('./UI/slot.png');
@@ -166,8 +176,8 @@
       .hotbar-slot img,
       .inv-slot img {
         position: relative;
-        width: 32px;
-        height: 32px;
+        width: 26px;
+        height: 26px;
         object-fit: contain;
         image-rendering: pixelated;
         pointer-events: none;
@@ -175,14 +185,33 @@
       }
       .slot-count {
         position: absolute;
-        bottom: 4px;
-        right: 6px;
-        font-size: 11px;
+        bottom: 3px;
+        right: 5px;
+        font-size: 10px;
         font-weight: 700;
         color: #f8d838;
         text-shadow: 0 1px 2px #0a0a0b;
         pointer-events: none;
         z-index: 2;
+      }
+      #touch-inv-btn {
+        width: 44px;
+        height: 44px;
+        border: 1px solid #f29e12;
+        border-radius: 6px;
+        background: rgba(10, 10, 11, 0.84);
+        color: #f8d838;
+        font-size: 15px;
+        font-weight: 800;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        touch-action: none;
+        user-select: none;
+      }
+      #touch-inv-btn:active {
+        background: #b5360b;
       }
 
       /* Backdrop geral estilo Hytale com paleta Antimathera */
@@ -258,21 +287,22 @@
       /* Painel de Configurações (estilo Hytale Settings) */
       .settings-panel {
         position: relative;
-        width: min(680px, 94vw);
-        max-height: 84vh;
+        width: min(540px, 92vw);
+        max-height: 82vh;
         display: flex;
         flex-direction: column;
-        padding: 24px 28px 20px;
+        padding: 16px 20px 14px;
         background: rgba(10, 10, 11, 0.94);
         border: 1px solid #5e1508;
         box-shadow: 0 22px 50px rgba(10, 10, 11, 0.92), inset 0 1px 0 rgba(242, 158, 18, 0.2);
+        transform: scale(var(--ui-scale));
         user-select: none;
       }
       .panel-title {
-        margin: 0 0 14px;
-        font-size: 22px;
+        margin: 0 0 10px;
+        font-size: 18px;
         font-weight: 800;
-        letter-spacing: 2px;
+        letter-spacing: 1.8px;
         text-transform: uppercase;
         text-align: center;
         color: #f8d838;
@@ -281,19 +311,19 @@
       .hytale-tabs {
         display: flex;
         justify-content: center;
-        gap: 24px;
+        gap: 18px;
         border-bottom: 1px solid #5e1508;
-        margin-bottom: 18px;
+        margin-bottom: 12px;
       }
       .hytale-tab {
-        padding: 8px 4px 10px;
+        padding: 6px 4px 8px;
         border: 0;
         border-bottom: 2px solid transparent;
         background: transparent;
         color: #b5360b;
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 700;
-        letter-spacing: 1px;
+        letter-spacing: 0.9px;
         text-transform: uppercase;
         cursor: pointer;
         transition: color 0.14s ease, border-color 0.14s ease;
@@ -308,13 +338,13 @@
       .settings-body {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 5px;
         overflow-y: auto;
         padding-right: 4px;
       }
       .setting-section-label {
-        margin: 12px 0 4px;
-        font-size: 11px;
+        margin: 8px 0 3px;
+        font-size: 10px;
         font-weight: 800;
         letter-spacing: 1.2px;
         text-transform: uppercase;
@@ -322,9 +352,9 @@
       }
       .setting-bar-row {
         display: grid;
-        grid-template-columns: 1fr 250px;
+        grid-template-columns: 1fr 205px;
         align-items: center;
-        min-height: 40px;
+        min-height: 34px;
         background: rgba(24, 14, 11, 0.85);
         border: 1px solid rgba(94, 21, 8, 0.65);
         transition: border-color 0.14s ease;
@@ -333,8 +363,8 @@
         border-color: #b5360b;
       }
       .setting-bar-label {
-        padding: 0 14px;
-        font-size: 13px;
+        padding: 0 10px;
+        font-size: 12px;
         font-weight: 600;
         color: #f29e12;
       }
@@ -343,7 +373,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0 12px;
+        padding: 0 8px;
         background: rgba(10, 10, 11, 0.72);
         border-left: 1px solid rgba(94, 21, 8, 0.65);
       }
@@ -434,15 +464,16 @@
 
       /* Painel do Inventário (estilo Hytale + paleta Antimathera) */
       #inventory-modal {
-        padding-bottom: 84px;
+        padding-bottom: 66px;
       }
       .inv-card {
         position: relative;
-        width: min(380px, 92vw);
-        padding: 18px 20px 20px;
+        width: min(310px, 90vw);
+        padding: 14px 16px 16px;
         background: rgba(10, 10, 11, 0.95);
         border: 1px solid #5e1508;
         box-shadow: 0 22px 50px rgba(10, 10, 11, 0.92), inset 0 1px 0 rgba(242, 158, 18, 0.2);
+        transform: scale(var(--ui-scale));
         user-select: none;
       }
       .close-x-btn {
@@ -477,7 +508,7 @@
       }
       #inventory-grid {
         display: grid;
-        grid-template-columns: repeat(5, 52px);
+        grid-template-columns: repeat(5, 44px);
         gap: 2px;
         justify-content: center;
       }
@@ -485,18 +516,18 @@
         display: flex;
         justify-content: center;
         flex-wrap: wrap;
-        gap: 10px;
-        margin-bottom: 12px;
+        gap: 8px;
+        margin-bottom: 10px;
         border-bottom: 1px solid rgba(94, 21, 8, 0.6);
         padding-bottom: 6px;
       }
       .cat-tab {
-        padding: 4px 6px;
+        padding: 4px 5px;
         border: 0;
         border-bottom: 2px solid transparent;
         background: transparent;
         color: #b5360b;
-        font-size: 11px;
+        font-size: 10px;
         font-weight: 700;
         letter-spacing: 0.6px;
         text-transform: uppercase;
@@ -511,15 +542,15 @@
       }
       #creative-catalog {
         display: grid;
-        grid-template-columns: repeat(5, 52px);
+        grid-template-columns: repeat(5, 44px);
         gap: 2px;
         justify-content: center;
-        max-height: 224px;
+        max-height: 190px;
         overflow-y: auto;
         padding-right: 2px;
       }
       .creative-source {
-        height: 52px;
+        height: 44px;
       }
       #player-tab-panel {
         display: flex;
@@ -532,7 +563,7 @@
         cursor: grab;
       }
 
-      /* Controles Touch (Mobile) */
+      /* Controles Touch (Mobile D-Pad + Botão Circular Central) */
       #touch-controls {
         position: fixed;
         inset: 0;
@@ -541,90 +572,96 @@
         touch-action: none;
         z-index: 22;
       }
-      #touch-joystick-zone {
+      #touch-dpad {
         position: fixed;
-        left: 20px;
-        bottom: 92px;
-        width: 122px;
-        height: 122px;
-        border-radius: 50%;
-        border: 2px solid #5e1508;
-        background: rgba(10, 10, 11, 0.45);
+        left: 16px;
+        bottom: 76px;
+        display: grid;
+        grid-template-columns: repeat(3, 46px);
+        grid-template-rows: repeat(3, 46px);
+        gap: 4px;
         pointer-events: auto;
         touch-action: none;
       }
-      #touch-joystick-knob {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 48px;
-        height: 48px;
-        transform: translate(-50%, -50%);
-        border-radius: 50%;
-        border: 2px solid #f8d838;
-        background: radial-gradient(circle, #e26315, #b5360b);
-        box-shadow: 0 2px 10px rgba(10, 10, 11, 0.8);
-        pointer-events: none;
+      .dpad-btn {
+        border: 1px solid #5e1508;
+        border-radius: 8px;
+        background: rgba(10, 10, 11, 0.65);
+        color: #f8d838;
+        font-size: 16px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        user-select: none;
       }
-      .touch-actions-right {
-        position: fixed;
-        right: 18px;
-        bottom: 92px;
-        display: grid;
-        grid-template-columns: repeat(2, 62px);
-        gap: 8px;
-        pointer-events: auto;
+      .dpad-btn.pressed {
+        background: rgba(181, 54, 11, 0.85);
+        border-color: #f8d838;
+      }
+      #dpad-center {
+        border-radius: 50%;
+        border: 2px solid #f29e12;
+        background: radial-gradient(circle, rgba(226, 99, 21, 0.72), rgba(10, 10, 11, 0.82));
+      }
+      #dpad-center.pressed {
+        background: radial-gradient(circle, #f8d838, #e26315);
       }
       .touch-top-right {
         position: fixed;
-        top: 14px;
-        right: 14px;
+        top: 12px;
+        right: 12px;
         display: flex;
         gap: 8px;
         pointer-events: auto;
       }
-      .touch-btn {
-        height: 52px;
-        padding: 0 10px;
+      .touch-top-btn {
+        width: 40px;
+        height: 36px;
         border: 1px solid #f29e12;
-        border-radius: 10px;
-        background: rgba(10, 10, 11, 0.72);
+        border-radius: 8px;
+        background: rgba(10, 10, 11, 0.75);
         color: #f8d838;
-        font-size: 11px;
+        font-size: 13px;
         font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.4px;
         touch-action: none;
       }
-      .touch-btn:active {
+      .touch-top-btn:active {
         background: #b5360b;
-      }
-      .touch-top-btn {
-        width: 44px;
-        height: 40px;
-        padding: 0;
-        font-size: 14px;
       }
       @media (max-width: 760px) {
         .hotbar-slot,
         .inv-slot {
-          width: 40px;
-          height: 40px;
+          width: 34px;
+          height: 34px;
         }
         .hotbar-slot img,
         .inv-slot img {
-          width: 24px;
-          height: 24px;
+          width: 21px;
+          height: 21px;
+        }
+        #touch-inv-btn {
+          width: 34px;
+          height: 34px;
+          font-size: 13px;
+        }
+        #inventory-grid,
+        #creative-catalog {
+          grid-template-columns: repeat(5, 34px);
+        }
+        .creative-source {
+          height: 34px;
         }
         .stat-bar {
-          width: 150px;
-          height: 12px;
+          width: 140px;
+          height: 11px;
         }
         #survival-bars {
-          bottom: 68px;
+          bottom: calc(56px * var(--ui-scale) + 8px);
         }
         #hotbar-item-name {
-          bottom: 90px;
+          bottom: calc(76px * var(--ui-scale) + 8px);
         }
       }
     </style>
@@ -643,22 +680,26 @@
       </div>
     </div>
     <div id="hotbar-item-name"></div>
-    <div id="hotbar" style="display: none"></div>
+    <div id="hotbar-wrapper" style="display: none">
+      <div id="hotbar"></div>
+      <button id="touch-inv-btn" type="button" aria-label="Inventário">E</button>
+    </div>
 
-    <!-- Controles Touch (Mobile) -->
+    <!-- Controles Touch (Mobile D-Pad) -->
     <div id="touch-controls" style="display: none">
-      <div id="touch-joystick-zone">
-        <div id="touch-joystick-knob"></div>
+      <div id="touch-dpad">
+        <div></div>
+        <button id="dpad-up" class="dpad-btn" type="button">▲</button>
+        <div></div>
+        <button id="dpad-left" class="dpad-btn" type="button">◀</button>
+        <button id="dpad-center" class="dpad-btn" type="button" aria-label="Pular / Descer">●</button>
+        <button id="dpad-right" class="dpad-btn" type="button">▶</button>
+        <div></div>
+        <button id="dpad-down" class="dpad-btn" type="button">▼</button>
+        <div></div>
       </div>
       <div class="touch-top-right">
-        <button id="touch-inv-btn" class="touch-btn touch-top-btn" type="button">E</button>
-        <button id="touch-pause-btn" class="touch-btn touch-top-btn" type="button">II</button>
-      </div>
-      <div class="touch-actions-right">
-        <button id="touch-break-btn" class="touch-btn" type="button">Quebrar</button>
-        <button id="touch-place-btn" class="touch-btn" type="button">Colocar</button>
-        <button id="touch-jump-btn" class="touch-btn" type="button">Pular</button>
-        <button id="touch-descend-btn" class="touch-btn" type="button">Descer</button>
+        <button id="touch-pause-btn" class="touch-top-btn" type="button">II</button>
       </div>
     </div>
 
@@ -724,6 +765,14 @@
               <button id="time-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Pulo Automático</span>
+            <div class="setting-bar-control">
+              <button id="autojump-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="autojump-value-label" class="cycle-value">Ligado</span>
+              <button id="autojump-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
         </div>
 
         <div id="settings-panel-camera" class="settings-body" style="display: none">
@@ -787,7 +836,15 @@
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Controles Touch (Mobile)</span>
+            <span class="setting-bar-label">Tamanho da Interface</span>
+            <div class="setting-bar-control">
+              <button id="uiscale-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="uiscale-value-label" class="cycle-value">Média</span>
+              <button id="uiscale-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Controles na Tela</span>
             <div class="setting-bar-control">
               <button id="touch-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
               <span id="touch-value-label" class="cycle-value">Auto</span>
