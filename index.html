@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Antimathera — Mundo Procedural</title>
+    <title>Antimathera</title>
     <link rel="icon" type="image/png" href="./UI/antimathera.png" />
     <style>
       :root {
-        --ui-scale: 0.95;
+        --ui-scale: 0.82;
       }
       html,
       body {
@@ -26,8 +26,11 @@
         position: fixed;
         top: 50%;
         left: 50%;
-        width: 14px;
-        height: 14px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #ffffff;
+        box-shadow: 0 0 3px rgba(0, 0, 0, 0.85);
         transform: translate(-50%, -50%);
         pointer-events: none;
         opacity: 0;
@@ -35,26 +38,7 @@
         z-index: 5;
       }
       #crosshair.active {
-        opacity: 0.9;
-      }
-      #crosshair::before,
-      #crosshair::after {
-        content: '';
-        position: absolute;
-        background: #ffffff;
-        box-shadow: 0 0 2px rgba(0, 0, 0, 0.75);
-      }
-      #crosshair::before {
-        top: 6px;
-        left: 0;
-        width: 14px;
-        height: 2px;
-      }
-      #crosshair::after {
-        top: 0;
-        left: 6px;
-        width: 2px;
-        height: 14px;
+        opacity: 0.92;
       }
       #underwater-overlay {
         position: fixed;
@@ -231,17 +215,18 @@
 
       /* Menu Inicial & Menu de Pausa (tipografia limpa vertical) */
       .clean-menu-panel {
-        width: min(360px, 90vw);
+        width: min(290px, 84vw);
         display: flex;
         flex-direction: column;
         align-items: center;
+        transform: scale(var(--ui-scale));
         user-select: none;
       }
       .menu-logo {
         display: block;
-        width: 240px;
+        width: 185px;
         height: auto;
-        margin-bottom: 22px;
+        margin-bottom: 14px;
         filter: drop-shadow(0 8px 18px rgba(10, 10, 11, 0.95));
       }
       .clean-menu-list {
@@ -249,23 +234,23 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 4px;
+        gap: 2px;
       }
       .clean-menu-divider {
-        width: 180px;
+        width: 150px;
         height: 1px;
-        margin: 8px 0;
+        margin: 6px 0;
         background: linear-gradient(90deg, transparent, #5e1508, #b5360b, #5e1508, transparent);
       }
       .clean-menu-btn {
         width: 100%;
-        padding: 11px 16px;
+        padding: 8px 12px;
         border: 0;
         background: transparent;
         color: #f29e12;
-        font-size: 16px;
+        font-size: 14px;
         font-weight: 800;
-        letter-spacing: 1.4px;
+        letter-spacing: 1.1px;
         text-transform: uppercase;
         cursor: pointer;
         text-shadow: 0 2px 6px #0a0a0b;
@@ -287,16 +272,116 @@
       /* Painel de Configurações (estilo Hytale Settings) */
       .settings-panel {
         position: relative;
-        width: min(540px, 92vw);
-        max-height: 82vh;
+        width: min(460px, 92vw);
+        max-height: 80vh;
         display: flex;
         flex-direction: column;
-        padding: 16px 20px 14px;
+        padding: 12px 14px;
         background: rgba(10, 10, 11, 0.94);
         border: 1px solid #5e1508;
         box-shadow: 0 22px 50px rgba(10, 10, 11, 0.92), inset 0 1px 0 rgba(242, 158, 18, 0.2);
         transform: scale(var(--ui-scale));
         user-select: none;
+      }
+
+      /* Submenu de Mundos Salvos */
+      .worlds-subtitle {
+        text-align: center;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        color: #e26315;
+        margin-bottom: 10px;
+      }
+      #worlds-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 220px;
+        overflow-y: auto;
+        margin-bottom: 10px;
+      }
+      .world-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px;
+        background: rgba(24, 14, 11, 0.88);
+        border: 1px solid rgba(94, 21, 8, 0.8);
+      }
+      .world-card-info {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .world-card-name {
+        font-size: 13px;
+        font-weight: 800;
+        color: #f8d838;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .world-card-meta {
+        font-size: 10px;
+        color: #f29e12;
+        opacity: 0.85;
+      }
+      .world-card-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .world-play-btn {
+        padding: 6px 12px;
+        border: 1px solid #f29e12;
+        background: linear-gradient(180deg, #e26315 0%, #b5360b 100%);
+        color: #f8d838;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      .world-delete-btn {
+        width: 28px;
+        height: 28px;
+        border: 1px solid #5e1508;
+        background: #0a0a0b;
+        color: #b5360b;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .world-delete-btn:hover {
+        border-color: #f8d838;
+        color: #f8d838;
+        background: #5e1508;
+      }
+      .world-create-row {
+        display: flex;
+        gap: 6px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(94, 21, 8, 0.7);
+      }
+      #new-world-name-input {
+        flex: 1;
+        min-width: 0;
+        padding: 7px 10px;
+        border: 1px solid #5e1508;
+        background: rgba(10, 10, 11, 0.9);
+        color: #f8d838;
+        font-size: 12px;
+        outline: none;
+      }
+      #new-world-name-input::placeholder {
+        color: rgba(242, 158, 18, 0.5);
+      }
+      #create-world-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
       }
       .panel-title {
         margin: 0 0 10px;
@@ -574,11 +659,11 @@
       }
       #touch-dpad {
         position: fixed;
-        left: 16px;
-        bottom: 76px;
+        left: 14px;
+        bottom: 72px;
         display: grid;
-        grid-template-columns: repeat(3, 46px);
-        grid-template-rows: repeat(3, 46px);
+        grid-template-columns: repeat(3, 44px);
+        grid-template-rows: repeat(3, 44px);
         gap: 4px;
         pointer-events: auto;
         touch-action: none;
@@ -588,7 +673,7 @@
         border-radius: 8px;
         background: rgba(10, 10, 11, 0.65);
         color: #f8d838;
-        font-size: 16px;
+        font-size: 15px;
         font-weight: 800;
         display: flex;
         align-items: center;
@@ -600,12 +685,26 @@
         background: rgba(181, 54, 11, 0.85);
         border-color: #f8d838;
       }
-      #dpad-center {
+      #touch-jump-btn {
+        position: fixed;
+        right: 20px;
+        bottom: 94px;
+        width: 56px;
+        height: 56px;
         border-radius: 50%;
         border: 2px solid #f29e12;
         background: radial-gradient(circle, rgba(226, 99, 21, 0.72), rgba(10, 10, 11, 0.82));
+        color: #f8d838;
+        font-size: 18px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: auto;
+        touch-action: none;
+        user-select: none;
       }
-      #dpad-center.pressed {
+      #touch-jump-btn.pressed {
         background: radial-gradient(circle, #f8d838, #e26315);
       }
       .touch-top-right {
@@ -631,6 +730,10 @@
         background: #b5360b;
       }
       @media (max-width: 760px) {
+        .menu-logo {
+          width: 155px;
+          margin-bottom: 10px;
+        }
         .hotbar-slot,
         .inv-slot {
           width: 34px;
@@ -685,19 +788,20 @@
       <button id="touch-inv-btn" type="button" aria-label="Inventário">E</button>
     </div>
 
-    <!-- Controles Touch (Mobile D-Pad) -->
+    <!-- Controles Touch (Mobile D-Pad à esquerda + Pular/Descer à direita) -->
     <div id="touch-controls" style="display: none">
       <div id="touch-dpad">
         <div></div>
         <button id="dpad-up" class="dpad-btn" type="button">▲</button>
         <div></div>
         <button id="dpad-left" class="dpad-btn" type="button">◀</button>
-        <button id="dpad-center" class="dpad-btn" type="button" aria-label="Pular / Descer">●</button>
+        <div></div>
         <button id="dpad-right" class="dpad-btn" type="button">▶</button>
         <div></div>
         <button id="dpad-down" class="dpad-btn" type="button">▼</button>
         <div></div>
       </div>
+      <button id="touch-jump-btn" type="button" aria-label="Pular / Descer">●</button>
       <div class="touch-top-right">
         <button id="touch-pause-btn" class="touch-top-btn" type="button">II</button>
       </div>
@@ -709,11 +813,29 @@
         <img class="menu-logo" src="./UI/antimathera.png" alt="Antimathera" />
         <div class="clean-menu-list">
           <button id="main-play-btn" class="clean-menu-btn primary" type="button">Jogar</button>
-          <button id="main-new-world-btn" class="clean-menu-btn" type="button">
-            Criar Novo Mundo
-          </button>
           <div class="clean-menu-divider"></div>
           <button id="main-settings-btn" class="clean-menu-btn" type="button">Configurações</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Submenu de Mundos (limite de 3 mundos salvos) -->
+    <div id="worlds-modal" class="modal-backdrop">
+      <div class="settings-panel">
+        <h2 class="panel-title">Mundos</h2>
+        <div id="worlds-count-label" class="worlds-subtitle">0 / 3 mundos salvos</div>
+        <div id="worlds-list"></div>
+        <div class="world-create-row">
+          <input
+            id="new-world-name-input"
+            type="text"
+            maxlength="24"
+            placeholder="Nome do novo mundo (opcional)"
+          />
+          <button id="create-world-btn" class="world-play-btn" type="button">Criar Mundo</button>
+        </div>
+        <div class="panel-footer">
+          <button id="worlds-back-btn" class="footer-action-btn" type="button">Voltar</button>
         </div>
       </div>
     </div>
@@ -839,7 +961,7 @@
             <span class="setting-bar-label">Tamanho da Interface</span>
             <div class="setting-bar-control">
               <button id="uiscale-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
-              <span id="uiscale-value-label" class="cycle-value">Média</span>
+              <span id="uiscale-value-label" class="cycle-value">Pequena</span>
               <button id="uiscale-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>

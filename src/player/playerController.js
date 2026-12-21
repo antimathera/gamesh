@@ -600,6 +600,21 @@ export function createPlayerController(
     applyTouchLook,
     toggleFly,
     getEyePosition,
+    getLookAngles: () => {
+      euler.setFromQuaternion(camera.quaternion);
+      return { yaw: euler.y, pitch: euler.x };
+    },
+    setLookAngles: (yaw = 0, pitch = 0) => {
+      euler.set(pitch, yaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+      syncCamera();
+    },
+    setPosition: (x, y, z) => {
+      position.set(x, y, z);
+      velocity.set(0, 0, 0);
+      fallPeakY = null;
+      syncCamera();
+    },
     overlapsBlock,
     respawn,
     update,

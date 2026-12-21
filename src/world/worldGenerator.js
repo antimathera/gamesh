@@ -49,6 +49,7 @@ export function generateProceduralWorld(
     shadowDistance = 36,
     shadowsEnabled = true,
     seed = 1337,
+    savedModifications = null,
   } = {}
 ) {
   const rootGroup = new THREE.Group();
@@ -108,6 +109,40 @@ export function generateProceduralWorld(
   woodTrunkIds.add(getId('wood_trunk_aspen_full'));
 
   const chunks = new Map();
+  const modifications = new Map();
+  const chunkMods = new Map();
+
+  function recordModification(bx, by, bz, val) {
+    const k = keyOf(bx, by, bz);
+    modifications.set(k, val);
+    const cx = Math.floor(bx / CHUNK_SIZE);
+    const cz = Math.floor(bz / CHUNK_SIZE);
+    const ck = chunkKey(cx, cz);
+    let list = chunkMods.get(ck);
+    if (!list) {
+      list = [];
+      chunkMods.set(ck, list);
+    }
+    const existingIdx = list.findIndex((e) => e[0] === bx && e[1] === by && e[2] === bz);
+    if (existingIdx >= 0) {
+      list[existingIdx][3] = val;
+    } else {
+      list.push([bx, by, bz, val]);
+    }
+  }
+
+  if (savedModifications && typeof savedModifications === 'object') {
+    for (const [k, val] of Object.entries(savedModifications)) {
+      const parts = k.split(',');
+      if (parts.length !== 3) continue;
+      const bx = Number(parts[0]);
+      const by = Number(parts[1]);
+      const bz = Number(parts[2]);
+      if (Number.isFinite(bx) && Number.isFinite(by) && Number.isFinite(bz)) {
+        recordModification(bx, by, bz, val ?? null);
+      }
+    }
+  }
   const waterFlowQueue = [];
   const waterFlowSet = new Set();
   const waterDepthMap = new Map();
@@ -354,6 +389,31 @@ export function generateProceduralWorld(
         const tree = getTreeSpecInCell(cxCell, czCell);
         if (!tree) continue;
         buildTreeStructure(setTreeBlock, tree);
+      }
+    }
+
+    const savedList = chunkMods.get(cKey);
+    if (savedList) {
+      for (const [bx, by, bz, blockType] of savedList) {
+        if (bx < startX || bx >= endX || bz < startZ || bz >= endZ || by < 0 || by > worldMaxY) {
+          continue;
+        }
+        const lx = bx - startX;
+        const lz = bz - startZ;
+        const idx = localIndex(lx, by, lz);
+        if (!blockType) {
+          grid[idx] = 0;
+          tallBaseMap.delete(keyOf(bx, by, bz));
+        } else {
+          const bid = typeToId.get(blockType);
+          if (bid) {
+            grid[idx] = bid;
+            if (registry[blockType]?.tallHeight === 2 && by + 1 <= worldMaxY) {
+              grid[localIndex(lx, by + 1, lz)] = TALL_TOP_ID;
+              tallBaseMap.set(keyOf(bx, by + 1, bz), blockType);
+            }
+          }
+        }
       }
     }
 
@@ -971,10 +1031,12 @@ export function generateProceduralWorld(
     }
 
     chunk.grid[localIndex(lx, targetY, lz)] = 0;
+    recordModification(bx, targetY, bz, null);
 
     if (registry[removedType]?.tallHeight === 2 && targetY + 1 <= worldMaxY) {
       chunk.grid[localIndex(lx, targetY + 1, lz)] = 0;
       chunk.tallBaseMap.delete(keyOf(bx, targetY + 1, bz));
+      recordModification(bx, targetY + 1, bz, null);
     }
 
     if (targetY + 1 <= worldMaxY) {
@@ -984,8 +1046,10 @@ export function generateProceduralWorld(
         if (registry[aboveType]?.tallHeight === 2 && targetY + 2 <= worldMaxY) {
           chunk.grid[localIndex(lx, targetY + 2, lz)] = 0;
           chunk.tallBaseMap.delete(keyOf(bx, targetY + 2, bz));
+          recordModification(bx, targetY + 2, bz, null);
         }
         chunk.grid[localIndex(lx, targetY + 1, lz)] = 0;
+        recordModification(bx, targetY + 1, bz, null);
       }
     }
 
@@ -1037,6 +1101,7 @@ export function generateProceduralWorld(
     }
 
     chunk.grid[localIndex(lx, by, lz)] = id;
+    recordModification(bx, by, bz, type);
     buildChunkMeshes(chunk);
     enqueueWaterAround(bx, by, bz);
     return true;
@@ -1110,6 +1175,7 @@ export function generateProceduralWorld(
       getColumnSurfaceY: (bx, bz) => (getColumnHeight(bx, bz) + 1) * blockSize,
       removeBlock,
       placeBlock,
+      exportModifications: () => Object.fromEntries(modifications),
       raycastBlock,
       findDrySpawn,
       getSurfaceY(bx, bz) {

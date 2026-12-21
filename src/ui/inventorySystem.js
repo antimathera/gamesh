@@ -272,6 +272,28 @@ export function createInventorySystem({
     renderAll();
   }
 
+  function exportState() {
+    return {
+      hotbar: hotbarSlots.map((s) => (s ? { id: s.id, count: s.count } : null)),
+      inventory: inventorySlots.map((s) => (s ? { id: s.id, count: s.count } : null)),
+      selectedSlot,
+    };
+  }
+
+  function importState(state) {
+    for (let i = 0; i < HOTBAR_SIZE; i++) {
+      const s = state?.hotbar?.[i];
+      hotbarSlots[i] = s && itemIcons[s.id] ? { id: s.id, count: s.count } : null;
+    }
+    for (let i = 0; i < INVENTORY_SIZE; i++) {
+      const s = state?.inventory?.[i];
+      inventorySlots[i] = s && itemIcons[s.id] ? { id: s.id, count: s.count } : null;
+    }
+    selectedSlot = typeof state?.selectedSlot === 'number' ? state.selectedSlot % HOTBAR_SIZE : 0;
+    renderAll();
+    onSelectChange?.(hotbarSlots[selectedSlot]?.id ?? null, false);
+  }
+
   renderAll();
 
   return {
@@ -282,5 +304,7 @@ export function createInventorySystem({
     stepSelectedSlot,
     setGameMode,
     renderAll,
+    exportState,
+    importState,
   };
 }

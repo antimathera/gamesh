@@ -16,6 +16,13 @@ import { createTouchControls } from './ui/touchControls.js';
 import { createDestroyOverlay } from './world/destroyOverlay.js';
 import { createItemDropManager } from './world/itemDrops.js';
 import { createLeafParticleSystem } from './world/leafParticles.js';
+import {
+  MAX_SAVED_WORLDS,
+  loadSavedWorlds,
+  createSavedWorldRecord,
+  saveWorldRecord,
+  deleteSavedWorld,
+} from './world/worldStorage.js';
 
 const WORLD_SIZE = 1000;
 const MIN_HEIGHT = 50;
@@ -144,8 +151,14 @@ const hotbarItemNameEl = document.getElementById('hotbar-item-name');
 
 const mainMenuEl = document.getElementById('main-menu');
 const mainPlayBtn = document.getElementById('main-play-btn');
-const mainNewWorldBtn = document.getElementById('main-new-world-btn');
 const mainSettingsBtn = document.getElementById('main-settings-btn');
+
+const worldsModalEl = document.getElementById('worlds-modal');
+const worldsCountLabel = document.getElementById('worlds-count-label');
+const worldsListEl = document.getElementById('worlds-list');
+const newWorldNameInput = document.getElementById('new-world-name-input');
+const createWorldBtn = document.getElementById('create-world-btn');
+const worldsBackBtn = document.getElementById('worlds-back-btn');
 
 const pauseMenuEl = document.getElementById('pause-menu');
 const resumeBtn = document.getElementById('resume-btn');
@@ -219,7 +232,8 @@ let health = MAX_HEALTH;
 let staminaValue = 100;
 let lightingQuality = 'medium'; // 'low' | 'medium' | 'high'
 let autoJumpEnabled = true;
-let uiScaleSetting = 'medium'; // 'small' | 'medium' | 'large'
+let uiScaleSetting = 'small'; // 'small' | 'medium' | 'large'
+let activeWorldRecord = null;
 
 function renderSurvivalBars() {
   if (inMainMenu || gameMode !== 'survival') {
@@ -239,7 +253,7 @@ function isPlayingActive() {
     !isInventoryOpen &&
     !pauseMenuEl.classList.contains('open') &&
     !settingsModalEl.classList.contains('open') &&
-    (player.controls.isLocked || touchControls.isEnabled())
+    !worldsModalEl.classList.contains('open')
   );
 }
 
@@ -314,11 +328,12 @@ const player = createPlayerController(camera, renderer.domElement, scene, player
       miningTargetKey = null;
       destroyOverlay.hide();
       if (
-        !touchControls.isEnabled() &&
         !isInventoryOpen &&
         !inMainMenu &&
-        !settingsModalEl.classList.contains('open')
+        !settingsModalEl.classList.contains('open') &&
+        !worldsModalEl.classList.contains('open')
       ) {
+        saveActiveWorld();
         pauseMenuEl.classList.add('open');
       }
       updateCrosshair();
@@ -500,7 +515,7 @@ function updateShadowFocus() {
   renderer.shadowMap.needsUpdate = true;
 }
 
-function buildWorld(seed = Math.floor(Math.random() * 1_000_000)) {
+function buildWorld(seed = Math.floor(Math.random() * 1_000_000), savedData = null) {
   if (currentWorldGroup) {
     scene.remove(currentWorldGroup);
     currentWorldGroup.traverse((child) => {
@@ -526,19 +541,134 @@ function buildWorld(seed = Math.floor(Math.random() * 1_000_000)) {
     shadowDistance: preset.shadowDistance,
     shadowsEnabled: preset.shadowsEnabled,
     seed,
+    savedModifications: savedData?.modifications ?? null,
   });
 
   currentWorldGroup = group;
   currentWorldData = worldData;
   scene.add(currentWorldGroup);
 
-  health = MAX_HEALTH;
-  staminaValue = 100;
+  health = typeof savedData?.health === 'number' ? savedData.health : MAX_HEALTH;
+  staminaValue = typeof savedData?.stamina === 'number' ? savedData.stamina : 100;
   renderSurvivalBars();
   player.setWorldData(worldData);
-  player.respawn();
+  if (savedData?.playerPos) {
+    player.setPosition(savedData.playerPos.x, savedData.playerPos.y, savedData.playerPos.z);
+    player.setLookAngles(savedData.playerYaw ?? 0, savedData.playerPitch ?? 0);
+  } else {
+    player.respawn();
+  }
   worldData.updateChunks(player.position.x, player.position.z);
   updateShadowFocus();
+}
+
+function saveActiveWorld() {
+  if (!activeWorldRecord || !currentWorldData) return;
+  const angles = player.getLookAngles();
+  activeWorldRecord = {
+    ...activeWorldRecord,
+    gameMode,
+    timeMode,
+    health,
+    stamina: staminaValue,
+    playerPos: {
+      x: player.position.x,
+      y: player.position.y,
+      z: player.position.z,
+    },
+    playerYaw: angles.yaw,
+    playerPitch: angles.pitch,
+    inventory: inventory.exportState(),
+    modifications: currentWorldData.exportModifications(),
+  };
+  saveWorldRecord(activeWorldRecord);
+}
+
+function renderWorldsList() {
+  const worlds = loadSavedWorlds();
+  worldsCountLabel.textContent = `${worlds.length} / ${MAX_SAVED_WORLDS} mundos salvos`;
+  const atLimit = worlds.length >= MAX_SAVED_WORLDS;
+  createWorldBtn.disabled = atLimit;
+  newWorldNameInput.disabled = atLimit;
+  newWorldNameInput.placeholder = atLimit
+    ? 'Limite de 3 mundos atingido (exclua um)'
+    : 'Nome do novo mundo (opcional)';
+
+  worldsListEl.innerHTML = '';
+  if (worlds.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'worlds-subtitle';
+    empty.style.margin = '12px 0';
+    empty.style.color = '#f29e12';
+    empty.textContent = 'Nenhum mundo salvo ainda. Crie um abaixo!';
+    worldsListEl.appendChild(empty);
+    return;
+  }
+
+  for (const world of worlds) {
+    const card = document.createElement('div');
+    card.className = 'world-card';
+
+    const info = document.createElement('div');
+    info.className = 'world-card-info';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'world-card-name';
+    nameEl.textContent = world.name;
+    const metaEl = document.createElement('div');
+    metaEl.className = 'world-card-meta';
+    const modeLabel = GAME_MODES.find((m) => m.id === world.gameMode)?.label ?? 'Sobrevivência';
+    metaEl.textContent = `${modeLabel} • Seed ${world.seed}`;
+    info.appendChild(nameEl);
+    info.appendChild(metaEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'world-card-actions';
+
+    const playBtn = document.createElement('button');
+    playBtn.className = 'world-play-btn';
+    playBtn.type = 'button';
+    playBtn.textContent = 'Jogar';
+    playBtn.addEventListener('click', () => loadAndEnterWorld(world));
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'world-delete-btn';
+    delBtn.type = 'button';
+    delBtn.textContent = '✕';
+    delBtn.title = 'Excluir mundo';
+    delBtn.addEventListener('click', () => {
+      deleteSavedWorld(world.id);
+      if (activeWorldRecord?.id === world.id) {
+        activeWorldRecord = null;
+      }
+      renderWorldsList();
+    });
+
+    actions.appendChild(playBtn);
+    actions.appendChild(delBtn);
+    card.appendChild(info);
+    card.appendChild(actions);
+    worldsListEl.appendChild(card);
+  }
+}
+
+function loadAndEnterWorld(worldRecord) {
+  activeWorldRecord = worldRecord;
+  worldsModalEl.classList.remove('open');
+  if (worldRecord.gameMode) {
+    setGameMode(worldRecord.gameMode);
+  }
+  if (worldRecord.timeMode) {
+    setTimeMode(worldRecord.timeMode);
+  }
+  buildWorld(worldRecord.seed, worldRecord);
+  if (worldRecord.inventory) {
+    inventory.importState(worldRecord.inventory);
+  } else {
+    inventory.importState(null);
+    inventory.setGameMode(gameMode);
+  }
+  saveActiveWorld();
+  enterWorld();
 }
 
 setLightingQuality('medium');
@@ -655,7 +785,7 @@ uiscaleNextBtn.addEventListener('click', () => {
 
 setTouchMode('auto');
 setAutoJumpEnabled(true);
-setUiScale('medium');
+setUiScale('small');
 
 function toggleInventory(forceOpen) {
   if (inMainMenu) return;
@@ -718,6 +848,7 @@ function openSettings(from) {
 function enterWorld() {
   inMainMenu = false;
   mainMenuEl.classList.remove('open');
+  worldsModalEl.classList.remove('open');
   pauseMenuEl.classList.remove('open');
   settingsModalEl.classList.remove('open');
   touchControls.setInGameplay(true);
@@ -728,12 +859,22 @@ function enterWorld() {
 }
 
 mainPlayBtn.addEventListener('click', () => {
-  enterWorld();
+  mainMenuEl.classList.remove('open');
+  renderWorldsList();
+  worldsModalEl.classList.add('open');
 });
 
-mainNewWorldBtn.addEventListener('click', () => {
-  buildWorld();
-  enterWorld();
+createWorldBtn.addEventListener('click', () => {
+  const record = createSavedWorldRecord(newWorldNameInput.value, gameMode, timeMode);
+  if (!record) return;
+  newWorldNameInput.value = '';
+  saveWorldRecord(record);
+  loadAndEnterWorld(record);
+});
+
+worldsBackBtn.addEventListener('click', () => {
+  worldsModalEl.classList.remove('open');
+  mainMenuEl.classList.add('open');
 });
 
 mainSettingsBtn.addEventListener('click', () => {
@@ -746,6 +887,7 @@ closeInvBtn.addEventListener('click', () => toggleInventory(false));
 settingsBtn.addEventListener('click', () => openSettings('pause'));
 
 quitToMenuBtn.addEventListener('click', () => {
+  saveActiveWorld();
   inMainMenu = true;
   handleBreakEnd();
   touchControls.setInGameplay(false);
@@ -887,6 +1029,36 @@ window.addEventListener('wheel', (event) => {
 });
 
 window.addEventListener('keydown', (event) => {
+  if (event.code === 'Escape') {
+    if (settingsModalEl.classList.contains('open')) {
+      settingsBackBtn.click();
+      return;
+    }
+    if (worldsModalEl.classList.contains('open')) {
+      worldsBackBtn.click();
+      return;
+    }
+    if (isInventoryOpen) {
+      toggleInventory(false);
+      return;
+    }
+    if (!inMainMenu) {
+      if (pauseMenuEl.classList.contains('open')) {
+        enterWorld();
+      } else {
+        handleBreakEnd();
+        saveActiveWorld();
+        touchControls.setInGameplay(false);
+        if (player.controls.isLocked) {
+          player.unlock();
+        }
+        pauseMenuEl.classList.add('open');
+        updateCrosshair();
+      }
+    }
+    return;
+  }
+
   if (event.code === 'KeyE') {
     toggleInventory();
     return;
@@ -899,6 +1071,18 @@ window.addEventListener('keydown', (event) => {
     }
   }
 });
+
+window.addEventListener('beforeunload', () => {
+  if (!inMainMenu) {
+    saveActiveWorld();
+  }
+});
+
+setInterval(() => {
+  if (!inMainMenu && activeWorldRecord) {
+    saveActiveWorld();
+  }
+}, 10000);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;

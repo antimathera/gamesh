@@ -27,7 +27,7 @@ export function createTouchControls({
   const downBtn = document.getElementById('dpad-down');
   const leftBtn = document.getElementById('dpad-left');
   const rightBtn = document.getElementById('dpad-right');
-  const centerBtn = document.getElementById('dpad-center');
+  const jumpBtn = document.getElementById('touch-jump-btn');
   const invBtn = document.getElementById('touch-inv-btn');
   const pauseBtn = document.getElementById('touch-pause-btn');
 
@@ -141,13 +141,13 @@ export function createTouchControls({
   bindDirButton(leftBtn, 'left');
   bindDirButton(rightBtn, 'right');
 
-  // Botão circular central: clicar = pula | clicar e segurar = desce | 2x = alterna voo no Criativo
-  centerBtn.addEventListener(
+  // Botão circular à direita: clicar = pula | clicar e segurar = desce | 2x = alterna voo no Criativo
+  jumpBtn.addEventListener(
     'touchstart',
     (e) => {
       e.preventDefault();
       e.stopPropagation();
-      centerBtn.classList.add('pressed');
+      jumpBtn.classList.add('pressed');
 
       const now = performance.now();
       if (now - lastCenterTapTime <= 300) {
@@ -165,17 +165,17 @@ export function createTouchControls({
     { passive: false }
   );
 
-  function stopCenterBtn(e) {
+  function stopJumpBtn(e) {
     e.preventDefault();
-    centerBtn.classList.remove('pressed');
+    jumpBtn.classList.remove('pressed');
     if (centerHoldTimer) {
       clearTimeout(centerHoldTimer);
       centerHoldTimer = null;
     }
     player.setTouchInput({ jump: false, descend: false });
   }
-  centerBtn.addEventListener('touchend', stopCenterBtn, { passive: false });
-  centerBtn.addEventListener('touchcancel', stopCenterBtn, { passive: false });
+  jumpBtn.addEventListener('touchend', stopJumpBtn, { passive: false });
+  jumpBtn.addEventListener('touchcancel', stopJumpBtn, { passive: false });
 
   // Interação direta na tela: arrastar = câmera | segurar = quebrar | tocar = colocar
   domElement.addEventListener(
