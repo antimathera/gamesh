@@ -544,6 +544,26 @@ export function createPlayerController(
       return;
     }
 
+    // Barreira invisível nas bordas do mapa
+    if (worldData) {
+      const minBound = -worldData.halfOffset + 0.6 * blockSize;
+      const maxBound = (worldData.size - 1) * blockSize - worldData.halfOffset - 0.6 * blockSize;
+      if (position.x < minBound) {
+        position.x = minBound;
+        if (velocity.x < 0) velocity.x = 0;
+      } else if (position.x > maxBound) {
+        position.x = maxBound;
+        if (velocity.x > 0) velocity.x = 0;
+      }
+      if (position.z < minBound) {
+        position.z = minBound;
+        if (velocity.z < 0) velocity.z = 0;
+      } else if (position.z > maxBound) {
+        position.z = maxBound;
+        if (velocity.z > 0) velocity.z = 0;
+      }
+    }
+
     syncCamera();
 
     if (playerModel) {

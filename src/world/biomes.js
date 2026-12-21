@@ -10,6 +10,8 @@ export const BIOMES = {
     treeChance: 0.06,
     fallenLogChance: 0.03,
     plantChance: 0.09,
+    grassTint: [1.0, 1.0, 1.0],
+    plantTint: [1.0, 1.0, 1.0],
     fogColor: 0xc2dcc4,
     speciesWeights: [
       { species: 'ash', weight: 0.65 },
@@ -25,6 +27,8 @@ export const BIOMES = {
     treeChance: 0.68,
     fallenLogChance: 0.14,
     plantChance: 0.08,
+    grassTint: [0.84, 1.0, 0.80],
+    plantTint: [0.82, 1.0, 0.78],
     fogColor: 0xc8d8b8,
     speciesWeights: [
       { species: 'birch', weight: 0.42 },
@@ -41,6 +45,8 @@ export const BIOMES = {
     treeChance: 0.16,
     fallenLogChance: 0.04,
     plantChance: 0.035,
+    grassTint: [1.08, 0.92, 0.58],
+    plantTint: [1.1, 0.9, 0.52],
     fogColor: 0xd9cdb0,
     speciesWeights: [
       { species: 'dry', weight: 0.85 },
@@ -56,6 +62,8 @@ export const BIOMES = {
     treeChance: 0.56,
     fallenLogChance: 0.12,
     plantChance: 0.05,
+    grassTint: [0.74, 0.92, 0.86],
+    plantTint: [0.72, 0.90, 0.85],
     fogColor: 0xb6cad4,
     speciesWeights: [
       { species: 'cedar', weight: 0.82 },
@@ -71,6 +79,8 @@ export const BIOMES = {
     treeChance: 0.18,
     fallenLogChance: 0.04,
     plantChance: 0.03,
+    grassTint: [0.80, 0.92, 0.88],
+    plantTint: [0.78, 0.90, 0.86],
     fogColor: 0xc5d2e0,
     speciesWeights: [
       { species: 'cedar', weight: 0.72 },

@@ -95,6 +95,7 @@ export function generateProceduralWorld(
   const getId = (name) => typeToId.get(name) ?? 0;
 
   const WATER_ID = getId('water');
+  const BEDROCK_ID = getId('bedrock');
   const GRASS_ID = getId('grass');
   const SOIL_DIRT_ID = getId('soil_dirt');
   const SOIL_DIRT_DRY_ID = getId('soil_dirt_dry');
@@ -138,6 +139,7 @@ export function generateProceduralWorld(
   woodTrunkIds.add(getId('wood_trunk_aspen_full'));
 
   const chunks = new Map();
+  const exploredChunks = new Set();
   const modifications = new Map();
   const chunkMods = new Map();
 
@@ -348,7 +350,9 @@ export function generateProceduralWorld(
           if (isCaveAir(x, y, z, height)) continue;
 
           let id;
-          if (y === height) {
+          if (y === 0) {
+            id = BEDROCK_ID;
+          } else if (y === height) {
             if (height < waterLevel) {
               if (patchNoise > 0.62) {
                 id = SOIL_GRAVEL_SAND_ID;
@@ -399,32 +403,45 @@ export function generateProceduralWorld(
           for (let y = height + 1; y <= waterLevel; y++) {
             grid[localIndex(lx, y, lz)] = WATER_ID;
           }
-        } else if (
-          height > waterLevel &&
-          height < stonePeakHeight &&
-          grid[localIndex(lx, height, lz)] === GRASS_ID
-        ) {
-          const r = cellHash(x, z, seed);
-          const scale = biome.plantChance / 0.08;
-          let plantType = null;
-          if (r < 0.028 * scale) {
-            plantType = 'grass_plant';
-          } else if (r < 0.05 * scale) {
-            plantType = 'grass_vari1';
-          } else if (r < 0.062 * scale) {
-            plantType = 'grass_flowers';
-          } else if (r < 0.07 * scale) {
-            plantType = 'grass_verytall';
-          } else if (r < 0.076 * scale) {
-            const stage = Math.min(4, Math.floor(((r - 0.07 * scale) / (0.006 * scale)) * 4) + 1);
-            plantType = `cotton_stage_${Math.max(1, stage)}`;
-          }
+        } else if (height > waterLevel && height < stonePeakHeight) {
+          const topId = grid[localIndex(lx, height, lz)];
+          const canGrow =
+            topId === GRASS_ID ||
+            (biome.id === 'drylands' && (topId === SOIL_DIRT_DRY_ID || topId === SOIL_DIRT_ID)) ||
+            ((biome.id === 'taiga' || biome.id === 'mountains') && topId === SOIL_GRAVEL_MOSSY_ID);
 
-          if (plantType) {
-            grid[localIndex(lx, height + 1, lz)] = getId(plantType);
-            if (registry[plantType]?.tallHeight === 2) {
-              grid[localIndex(lx, height + 2, lz)] = TALL_TOP_ID;
-              tallBaseMap.set(keyOf(x, height + 2, z), plantType);
+          if (canGrow) {
+            const r = cellHash(x, z, seed);
+            const scale = biome.plantChance / 0.08;
+            let plantType = null;
+            if (biome.id === 'drylands') {
+              if (r < 0.032) plantType = 'grass_vari1';
+              else if (r < 0.04) plantType = 'cotton_stage_3';
+            } else if (biome.id === 'taiga' || biome.id === 'mountains') {
+              if (r < 0.025 * scale) plantType = 'grass_vari1';
+              else if (r < 0.045 * scale) plantType = 'grass_plant';
+              else if (r < 0.055 * scale) plantType = 'grass_flowers';
+            } else {
+              if (r < 0.028 * scale) {
+                plantType = 'grass_plant';
+              } else if (r < 0.05 * scale) {
+                plantType = 'grass_vari1';
+              } else if (r < 0.062 * scale) {
+                plantType = 'grass_flowers';
+              } else if (r < 0.07 * scale) {
+                plantType = 'grass_verytall';
+              } else if (r < 0.076 * scale) {
+                const stage = Math.min(4, Math.floor(((r - 0.07 * scale) / (0.006 * scale)) * 4) + 1);
+                plantType = `cotton_stage_${Math.max(1, stage)}`;
+              }
+            }
+
+            if (plantType) {
+              grid[localIndex(lx, height + 1, lz)] = getId(plantType);
+              if (registry[plantType]?.tallHeight === 2) {
+                grid[localIndex(lx, height + 2, lz)] = TALL_TOP_ID;
+                tallBaseMap.set(keyOf(x, height + 2, z), plantType);
+              }
             }
           }
         }
@@ -650,11 +667,14 @@ export function generateProceduralWorld(
       return 1.0 - occ * 0.14;
     }
 
-    function pushFace(face, wx, wy, wz, targetIndices, lx, y, lz, applyAO) {
+    function pushFace(face, wx, wy, wz, targetIndices, lx, y, lz, applyAO, tint = null) {
       const fPos = face.positions;
       const fNorm = face.normals;
       const fUv = face.uvs;
       const vCount = fPos.length / 3;
+      const tr = tint ? tint[0] : 1;
+      const tg = tint ? tint[1] : 1;
+      const tb = tint ? tint[2] : 1;
 
       for (let i = 0; i < vCount; i++) {
         const px = fPos[i * 3];
@@ -666,7 +686,7 @@ export function generateProceduralWorld(
         uvs.push(fUv[i * 2], fUv[i * 2 + 1]);
 
         const ao = applyAO && face.dir ? computeVertexAO(lx, y, lz, face.dir, px, py, pz) : 1.0;
-        colors.push(ao, ao, ao);
+        colors.push(ao * tr, ao * tg, ao * tb);
       }
 
       for (const idx of face.indices) {
@@ -717,6 +737,8 @@ export function generateProceduralWorld(
           let anyExposed = false;
           let topExposed = false;
           let bottomExposed = false;
+          const colBiome = id === GRASS_ID ? sampleBiomeAt(bx, bz, seed, size).biome : null;
+          const grassTint = colBiome ? colBiome.grassTint : null;
 
           for (let fi = 0; fi < faceTemplates.length; fi++) {
             const face = faceTemplates[fi];
@@ -731,7 +753,7 @@ export function generateProceduralWorld(
 
             const targetIndices = indicesByKey[face.materialKey];
             if (targetIndices) {
-              pushFace(face, wx, wy, wz, targetIndices, lx, y, lz, !blockDef.isLeaves);
+              pushFace(face, wx, wy, wz, targetIndices, lx, y, lz, !blockDef.isLeaves, grassTint);
             }
           }
 
@@ -750,9 +772,10 @@ export function generateProceduralWorld(
           // Transições de grama e terra (Soil_Dirt) sobre blocos vizinhos
           if (topExposed && !blockDef.isLeaves && !woodTrunkIds.has(id)) {
             if (id !== GRASS_ID && solidAtlas.templates.transition_grass_dirs) {
+              const tTint = sampleBiomeAt(bx, bz, seed, size).biome.grassTint;
               for (const { dir, quad } of solidAtlas.templates.transition_grass_dirs) {
                 if (getLocalOrGlobalId(lx + dir[0], y, lz + dir[2]) === GRASS_ID) {
-                  pushFace(quad, wx, wy, wz, indicesByKey.transition_grass, lx, y, lz, false);
+                  pushFace(quad, wx, wy, wz, indicesByKey.transition_grass, lx, y, lz, false, tTint);
                 }
               }
             }
@@ -799,6 +822,7 @@ export function generateProceduralWorld(
       chunk.group.add(solidMesh);
     }
 
+    const plantColor = new THREE.Color();
     for (const [plantType, list] of plantGroups.entries()) {
       if (list.length === 0) continue;
       const plantBlock = registry[plantType];
@@ -815,8 +839,12 @@ export function generateProceduralWorld(
         );
         instanceMatrix.multiplyMatrices(translationMatrix, plantBlock.baseMatrix);
         plantMesh.setMatrixAt(index, instanceMatrix);
+        const pt = sampleBiomeAt(voxel.x, voxel.z, seed, size).biome.plantTint;
+        plantColor.setRGB(pt[0], pt[1], pt[2]);
+        plantMesh.setColorAt(index, plantColor);
       });
       plantMesh.instanceMatrix.needsUpdate = true;
+      if (plantMesh.instanceColor) plantMesh.instanceColor.needsUpdate = true;
       plantMesh.computeBoundingSphere();
       chunk.group.add(plantMesh);
     }
@@ -842,6 +870,7 @@ export function generateProceduralWorld(
       chunk.group.add(waterMesh);
     }
 
+    exploredChunks.add(chunkKey(chunk.cx, chunk.cz));
     chunk.built = true;
   }
 
@@ -1262,6 +1291,47 @@ export function generateProceduralWorld(
       removeBlock,
       placeBlock,
       exportModifications: () => Object.fromEntries(modifications),
+      getExploredChunks: () => Array.from(exploredChunks),
+      restoreExploredChunks: (arr) => {
+        if (!Array.isArray(arr)) return;
+        for (const k of arr) exploredChunks.add(k);
+      },
+      sampleMapPixel: (bx, bz) => {
+        if (!isInBounds(bx, bz)) return null;
+        const h = getColumnHeight(bx, bz);
+        if (h < waterLevel) {
+          return '#2c7cc9';
+        }
+        if (h >= stonePeakHeight) {
+          return '#8d9299';
+        }
+        const { biome } = sampleBiomeAt(bx, bz, seed, size);
+        const shade = Math.max(-18, Math.min(18, (h - 56) * 1.4));
+        let r = 86;
+        let g = 148;
+        let b = 68;
+        if (biome.id === 'forest') {
+          r = 62;
+          g = 128;
+          b = 58;
+        } else if (biome.id === 'drylands') {
+          r = 168;
+          g = 138;
+          b = 76;
+        } else if (biome.id === 'taiga') {
+          r = 66;
+          g = 112;
+          b = 92;
+        } else if (biome.id === 'mountains') {
+          r = 118;
+          g = 132;
+          b = 128;
+        }
+        r = Math.max(0, Math.min(255, Math.round(r + shade)));
+        g = Math.max(0, Math.min(255, Math.round(g + shade)));
+        b = Math.max(0, Math.min(255, Math.round(b + shade)));
+        return `rgb(${r},${g},${b})`;
+      },
       raycastBlock,
       findDrySpawn,
       getSurfaceY(bx, bz) {

@@ -57,7 +57,7 @@ export async function createPlayerPreview(canvas, registry) {
   let heldMesh = null;
   let currentItemId = null;
   let active = false;
-  let yaw = 0.35;
+  let yaw = 0;
   let dragging = false;
   let lastX = 0;
 
@@ -97,13 +97,13 @@ export async function createPlayerPreview(canvas, registry) {
 
   function setActive(isActive) {
     active = isActive;
+    if (isActive) {
+      yaw = 0;
+    }
   }
 
-  function render(delta) {
+  function render() {
     if (!active) return;
-    if (!dragging) {
-      yaw += delta * 0.55;
-    }
     holder.rotation.y = yaw;
     renderer.render(scene, camera);
   }

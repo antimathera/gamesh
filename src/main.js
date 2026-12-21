@@ -13,9 +13,11 @@ import { render3DItemIcons } from './ui/itemIcons.js';
 import { createInventorySystem } from './ui/inventorySystem.js';
 import { createPlayerPreview } from './ui/playerPreview.js';
 import { createTouchControls } from './ui/touchControls.js';
+import { createWorldMapViewer } from './ui/worldMap.js';
 import { createDestroyOverlay } from './world/destroyOverlay.js';
 import { createItemDropManager } from './world/itemDrops.js';
 import { createLeafParticleSystem } from './world/leafParticles.js';
+import { foliageWindUniforms } from './world/foliageWind.js';
 import {
   MAX_SAVED_WORLDS,
   loadSavedWorlds,
@@ -190,6 +192,9 @@ const cloudsValueLabel = document.getElementById('clouds-value-label');
 const fogPrevBtn = document.getElementById('fog-prev-btn');
 const fogNextBtn = document.getElementById('fog-next-btn');
 const fogValueLabel = document.getElementById('fog-value-label');
+const windPrevBtn = document.getElementById('wind-prev-btn');
+const windNextBtn = document.getElementById('wind-next-btn');
+const windValueLabel = document.getElementById('wind-value-label');
 const touchPrevBtn = document.getElementById('touch-prev-btn');
 const touchNextBtn = document.getElementById('touch-next-btn');
 const touchValueLabel = document.getElementById('touch-value-label');
@@ -223,6 +228,25 @@ const creativeTabPanel = document.getElementById('creative-tab-panel');
 const playerPreviewCanvas = document.getElementById('player-preview-canvas');
 const closeInvBtn = document.getElementById('close-inv-btn');
 
+const mapModalEl = document.getElementById('map-modal');
+const worldMapCanvas = document.getElementById('world-map-canvas');
+const closeMapBtn = document.getElementById('close-map-btn');
+const mapZoomInBtn = document.getElementById('map-zoom-in-btn');
+const mapZoomOutBtn = document.getElementById('map-zoom-out-btn');
+const mapCenterBtn = document.getElementById('map-center-btn');
+
+const confirmDeleteModalEl = document.getElementById('confirm-delete-modal');
+const confirmDeleteMsgEl = document.getElementById('confirm-delete-msg');
+const confirmDeleteCancelBtn = document.getElementById('confirm-delete-cancel');
+const confirmDeleteOkBtn = document.getElementById('confirm-delete-ok');
+
+const loadingScreenEl = document.getElementById('loading-screen');
+const loadingBarFillEl = document.getElementById('loading-bar-fill');
+const controlsPromptModalEl = document.getElementById('controls-prompt-modal');
+const promptControlsOnBtn = document.getElementById('prompt-controls-on');
+const promptControlsOffBtn = document.getElementById('prompt-controls-off');
+const promptDontShowCheck = document.getElementById('prompt-dont-show-again');
+
 let inMainMenu = true;
 let settingsReturnTo = 'main'; // 'main' | 'pause'
 let isInventoryOpen = false;
@@ -231,6 +255,7 @@ let gameMode = 'survival';
 let timeMode = 'auto';
 let cloudsEnabled = true;
 let fogEnabled = true;
+let foliageWindEnabled = true;
 const MAX_HEALTH = 100;
 let health = MAX_HEALTH;
 let staminaValue = 100;
@@ -258,9 +283,12 @@ function isPlayingActive() {
   return (
     !inMainMenu &&
     !isInventoryOpen &&
+    !mapModalEl.classList.contains('open') &&
     !pauseMenuEl.classList.contains('open') &&
     !settingsModalEl.classList.contains('open') &&
-    !worldsModalEl.classList.contains('open')
+    !worldsModalEl.classList.contains('open') &&
+    !loadingScreenEl.classList.contains('open') &&
+    !controlsPromptModalEl.classList.contains('open')
   );
 }
 
@@ -314,6 +342,7 @@ const [solidAtlas, playerModel, playerPreview] = await Promise.all([
   createPlayerModel(registry, blockSize),
   createPlayerPreview(playerPreviewCanvas, registry),
 ]);
+const worldMap = createWorldMapViewer(worldMapCanvas);
 
 const destroyOverlay = createDestroyOverlay(scene, blockSize);
 const itemDrops = createItemDropManager(scene, registry, blockSize);
@@ -336,9 +365,12 @@ const player = createPlayerController(camera, renderer.domElement, scene, player
       destroyOverlay.hide();
       if (
         !isInventoryOpen &&
+        !mapModalEl.classList.contains('open') &&
         !inMainMenu &&
         !settingsModalEl.classList.contains('open') &&
-        !worldsModalEl.classList.contains('open')
+        !worldsModalEl.classList.contains('open') &&
+        !loadingScreenEl.classList.contains('open') &&
+        !controlsPromptModalEl.classList.contains('open')
       ) {
         saveActiveWorld();
         pauseMenuEl.classList.add('open');
@@ -559,6 +591,10 @@ function buildWorld(seed = Math.floor(Math.random() * 1_000_000), savedData = nu
   staminaValue = typeof savedData?.stamina === 'number' ? savedData.stamina : 100;
   renderSurvivalBars();
   player.setWorldData(worldData);
+  if (savedData?.exploredChunks) {
+    worldData.restoreExploredChunks(savedData.exploredChunks);
+  }
+  worldMap.clearCache();
   if (savedData?.playerPos) {
     player.setPosition(savedData.playerPos.x, savedData.playerPos.y, savedData.playerPos.z);
     player.setLookAngles(savedData.playerYaw ?? 0, savedData.playerPitch ?? 0);
@@ -587,9 +623,27 @@ function saveActiveWorld() {
     playerPitch: angles.pitch,
     inventory: inventory.exportState(),
     modifications: currentWorldData.exportModifications(),
+    exploredChunks: currentWorldData.getExploredChunks(),
   };
   saveWorldRecord(activeWorldRecord);
 }
+
+let pendingDeleteWorld = null;
+confirmDeleteCancelBtn.addEventListener('click', () => {
+  pendingDeleteWorld = null;
+  confirmDeleteModalEl.classList.remove('open');
+});
+confirmDeleteOkBtn.addEventListener('click', () => {
+  if (pendingDeleteWorld) {
+    deleteSavedWorld(pendingDeleteWorld.id);
+    if (activeWorldRecord?.id === pendingDeleteWorld.id) {
+      activeWorldRecord = null;
+    }
+    pendingDeleteWorld = null;
+    renderWorldsList();
+  }
+  confirmDeleteModalEl.classList.remove('open');
+});
 
 function renderWorldsList() {
   const worlds = loadSavedWorlds();
@@ -643,11 +697,9 @@ function renderWorldsList() {
     delBtn.textContent = '✕';
     delBtn.title = 'Excluir mundo';
     delBtn.addEventListener('click', () => {
-      deleteSavedWorld(world.id);
-      if (activeWorldRecord?.id === world.id) {
-        activeWorldRecord = null;
-      }
-      renderWorldsList();
+      pendingDeleteWorld = world;
+      confirmDeleteMsgEl.textContent = `Tem certeza que deseja eliminar o mapa "${world.name}"? Esta ação não pode ser desfeita.`;
+      confirmDeleteModalEl.classList.add('open');
     });
 
     actions.appendChild(playBtn);
@@ -675,8 +727,47 @@ function loadAndEnterWorld(worldRecord) {
     inventory.setGameMode(gameMode);
   }
   saveActiveWorld();
+  showLoadingAndEnterWorld();
+}
+
+function showLoadingAndEnterWorld() {
+  inMainMenu = false;
+  loadingBarFillEl.style.width = '0%';
+  loadingScreenEl.classList.add('open');
+
+  const durationMs = 5000;
+  const start = performance.now();
+
+  function tickLoading(now) {
+    const pct = Math.min(100, ((now - start) / durationMs) * 100);
+    loadingBarFillEl.style.width = `${pct.toFixed(1)}%`;
+    if (pct < 100) {
+      requestAnimationFrame(tickLoading);
+    } else {
+      loadingScreenEl.classList.remove('open');
+      const hidePrompt = localStorage.getItem('antimathera_hide_controls_prompt') === '1';
+      if (!hidePrompt) {
+        promptDontShowCheck.checked = false;
+        controlsPromptModalEl.classList.add('open');
+      } else {
+        enterWorld();
+      }
+    }
+  }
+  requestAnimationFrame(tickLoading);
+}
+
+function applyControlsPromptChoice(mode) {
+  if (promptDontShowCheck.checked) {
+    localStorage.setItem('antimathera_hide_controls_prompt', '1');
+  }
+  setTouchMode(mode);
+  controlsPromptModalEl.classList.remove('open');
   enterWorld();
 }
+
+promptControlsOnBtn.addEventListener('click', () => applyControlsPromptChoice('on'));
+promptControlsOffBtn.addEventListener('click', () => applyControlsPromptChoice('off'));
 
 setLightingQuality('medium');
 buildWorld(4219);
@@ -735,6 +826,7 @@ const touchControls = createTouchControls({
   onBreakEnd: handleBreakEnd,
   onPlace: handlePlaceBlock,
   onToggleInventory: () => toggleInventory(),
+  onOpenMap: () => toggleMap(),
   onOpenPause: () => {
     handleBreakEnd();
     pauseMenuEl.classList.add('open');
@@ -797,6 +889,33 @@ uiscaleNextBtn.addEventListener('click', () => {
 setTouchMode('auto');
 setAutoJumpEnabled(true);
 setUiScale('small');
+
+function toggleMap(forceOpen) {
+  if (inMainMenu || loadingScreenEl.classList.contains('open')) return;
+  const next = forceOpen !== undefined ? forceOpen : !mapModalEl.classList.contains('open');
+  if (next) {
+    handleBreakEnd();
+    pauseMenuEl.classList.remove('open');
+    settingsModalEl.classList.remove('open');
+    isInventoryOpen = false;
+    inventoryModalEl.classList.remove('open');
+    touchControls.setInGameplay(false);
+    if (player.controls.isLocked) {
+      player.unlock();
+    }
+    worldMap.centerOnPlayer(player.position, currentWorldData);
+    mapModalEl.classList.add('open');
+    updateCrosshair();
+  } else {
+    mapModalEl.classList.remove('open');
+    enterWorld();
+  }
+}
+
+closeMapBtn.addEventListener('click', () => toggleMap(false));
+mapZoomInBtn.addEventListener('click', () => worldMap.adjustZoom(1.3));
+mapZoomOutBtn.addEventListener('click', () => worldMap.adjustZoom(0.77));
+mapCenterBtn.addEventListener('click', () => worldMap.centerOnPlayer(player.position, currentWorldData));
 
 function toggleInventory(forceOpen) {
   if (inMainMenu) return;
@@ -949,6 +1068,12 @@ function setFogEnabled(enabled) {
   enhancedFog.setEnabled(enabled);
 }
 
+function setFoliageWindEnabled(enabled) {
+  foliageWindEnabled = enabled;
+  windValueLabel.textContent = enabled ? 'Ligado' : 'Desligado';
+  foliageWindUniforms.uWindEnabled.value = enabled ? 1.0 : 0.0;
+}
+
 function cycleList(list, currentId, dir) {
   const idx = list.indexOf(currentId);
   return list[(idx + dir + list.length) % list.length];
@@ -979,6 +1104,8 @@ cloudsPrevBtn.addEventListener('click', () => setCloudsEnabled(!cloudsEnabled));
 cloudsNextBtn.addEventListener('click', () => setCloudsEnabled(!cloudsEnabled));
 fogPrevBtn.addEventListener('click', () => setFogEnabled(!fogEnabled));
 fogNextBtn.addEventListener('click', () => setFogEnabled(!fogEnabled));
+windPrevBtn.addEventListener('click', () => setFoliageWindEnabled(!foliageWindEnabled));
+windNextBtn.addEventListener('click', () => setFoliageWindEnabled(!foliageWindEnabled));
 
 viewpointSlider.addEventListener('input', () => {
   const val = parseFloat(viewpointSlider.value);
@@ -1041,6 +1168,14 @@ window.addEventListener('wheel', (event) => {
 
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Escape') {
+    if (confirmDeleteModalEl.classList.contains('open')) {
+      confirmDeleteCancelBtn.click();
+      return;
+    }
+    if (mapModalEl.classList.contains('open')) {
+      toggleMap(false);
+      return;
+    }
     if (settingsModalEl.classList.contains('open')) {
       settingsBackBtn.click();
       return;
@@ -1067,6 +1202,11 @@ window.addEventListener('keydown', (event) => {
         updateCrosshair();
       }
     }
+    return;
+  }
+
+  if (event.code === 'KeyM') {
+    toggleMap();
     return;
   }
 
@@ -1109,6 +1249,7 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = clock.getDelta();
   const elapsed = clock.elapsedTime;
+  foliageWindUniforms.uWindTime.value = elapsed;
   player.update(delta);
   touchControls.syncFlyButtons();
   dayNightCycle.update(delta, camera, player.position);
@@ -1134,6 +1275,9 @@ function animate() {
 
   if (isInventoryOpen && activeInventoryTab === 'inv') {
     playerPreview.render(delta);
+  }
+  if (mapModalEl.classList.contains('open')) {
+    worldMap.render(currentWorldData, player.position, player.getLookAngles().yaw);
   }
 
   if (currentWorldData) {

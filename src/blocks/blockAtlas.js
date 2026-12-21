@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyFoliageWindShader } from '../world/foliageWind.js';
 
 function getDirectionOffset(nx, ny, nz) {
   const ax = Math.abs(nx);
@@ -46,7 +47,7 @@ export async function createSolidBlockAtlas(registry) {
   const e2 = new THREE.Vector3();
   const cross = new THREE.Vector3();
 
-  function registerWorldMaterial(key, sourceMat, forceFrontSide) {
+  function registerWorldMaterial(key, sourceMat, forceFrontSide, isFoliage = false, blockSize = 16) {
     const mat = sourceMat.clone();
     mat.vertexColors = true;
     if (forceFrontSide) {
@@ -58,6 +59,9 @@ export async function createSolidBlockAtlas(registry) {
       mat.map.minFilter = THREE.NearestFilter;
       mat.map.anisotropy = 1;
       mat.map.needsUpdate = true;
+    }
+    if (isFoliage) {
+      applyFoliageWindShader(mat, { mode: 'leaf', blockSize });
     }
     mat.needsUpdate = true;
     materialIndexByKey[key] = materials.length;
@@ -73,12 +77,14 @@ export async function createSolidBlockAtlas(registry) {
     if (!block.solid && !isTransition) continue;
 
     const forceFront = !block.isLeaves && !isTransition;
+    const isFoliage = Boolean(block.isLeaves || id.endsWith('_transition'));
+    const bSize = block.blockSize || 16;
 
     if (Array.isArray(block.material)) {
-      registerWorldMaterial(`${id}_side`, block.material[0], forceFront);
-      registerWorldMaterial(`${id}_top`, block.material[1], forceFront);
+      registerWorldMaterial(`${id}_side`, block.material[0], forceFront, isFoliage, bSize);
+      registerWorldMaterial(`${id}_top`, block.material[1], forceFront, isFoliage, bSize);
     } else {
-      registerWorldMaterial(id, block.material, forceFront);
+      registerWorldMaterial(id, block.material, forceFront, isFoliage, bSize);
     }
 
     if (isTransition) continue;

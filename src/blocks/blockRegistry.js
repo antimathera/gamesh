@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BedrockModel } from '@bedrock-viewer/model-viewer';
+import { applyFoliageWindShader } from '../world/foliageWind.js';
 
 export const LEAF_COLORS = {
   leaves: 0x4da843,
@@ -666,6 +667,50 @@ export async function loadBlockRegistry() {
     breakable: false,
     castShadow: false,
   };
+
+  // Bedrock (bloco preto inquebrável no fundo do mundo)
+  const bedrockCanvas = document.createElement('canvas');
+  bedrockCanvas.width = 16;
+  bedrockCanvas.height = 16;
+  const bCtx = bedrockCanvas.getContext('2d');
+  for (let py = 0; py < 16; py++) {
+    for (let px = 0; px < 16; px++) {
+      const h = ((px * 37 + py * 73) ^ (px * py * 13)) & 15;
+      const v = h < 5 ? 8 : h < 11 ? 16 : 26;
+      bCtx.fillStyle = `rgb(${v},${v},${v + 2})`;
+      bCtx.fillRect(px, py, 1, 1);
+    }
+  }
+  const bedrockTex = new THREE.CanvasTexture(bedrockCanvas);
+  bedrockTex.colorSpace = THREE.SRGBColorSpace;
+  bedrockTex.magFilter = THREE.NearestFilter;
+  bedrockTex.minFilter = THREE.NearestFilter;
+  bedrockTex.generateMipmaps = false;
+
+  const bedrockMat = new THREE.MeshStandardMaterial({
+    map: bedrockTex,
+    roughness: 0.95,
+    metalness: 0.05,
+  });
+
+  const bedrockGeo = registry.rock.geometry.clone();
+  registry.bedrock = {
+    id: 'bedrock',
+    geometry: bedrockGeo,
+    material: bedrockMat,
+    baseMatrix: registry.rock.baseMatrix.clone(),
+    blockSize,
+    solid: true,
+    opaque: true,
+    breakable: false,
+    castShadow: true,
+  };
+
+  for (const block of Object.values(registry)) {
+    if (block.isPlant && block.material && !Array.isArray(block.material)) {
+      applyFoliageWindShader(block.material, { mode: 'plant', blockSize });
+    }
+  }
 
   return registry;
 }

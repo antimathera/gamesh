@@ -41,6 +41,7 @@ export function createSavedWorldRecord(name, gameMode = 'survival', timeMode = '
     playerPitch: 0,
     inventory: null,
     modifications: {},
+    exploredChunks: [],
     updatedAt: Date.now(),
   };
 }

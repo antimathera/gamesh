@@ -215,8 +215,101 @@
       #main-menu,
       #worlds-modal,
       #pause-menu,
-      #settings-modal {
+      #settings-modal,
+      #map-modal,
+      #confirm-delete-modal,
+      #controls-prompt-modal,
+      #loading-screen {
         z-index: 40;
+      }
+      #loading-screen {
+        z-index: 60;
+        background: radial-gradient(circle at 50% 40%, rgba(94, 21, 8, 0.45), #0a0a0b);
+      }
+      .loading-box {
+        width: min(340px, 88vw);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        transform: scale(var(--ui-scale));
+      }
+      .loading-bar-track {
+        width: 100%;
+        height: 10px;
+        background: rgba(24, 14, 11, 0.9);
+        border: 1px solid #5e1508;
+        overflow: hidden;
+      }
+      .loading-bar-fill {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #b5360b, #e26315, #f8d838);
+        transition: width 0.1s linear;
+      }
+      .loading-text {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: #f8d838;
+      }
+      .prompt-box {
+        width: min(360px, 90vw);
+        padding: 16px 18px;
+        background: rgba(10, 10, 11, 0.96);
+        border: 1px solid #5e1508;
+        box-shadow: 0 22px 50px rgba(10, 10, 11, 0.94);
+        transform: scale(var(--ui-scale));
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        text-align: center;
+      }
+      .prompt-message {
+        font-size: 13px;
+        line-height: 1.45;
+        color: #f29e12;
+      }
+      .prompt-buttons {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .prompt-check-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 11px;
+        color: #e26315;
+        cursor: pointer;
+      }
+      .map-panel {
+        position: relative;
+        width: min(500px, 94vw);
+        padding: 12px 14px;
+        background: rgba(10, 10, 11, 0.96);
+        border: 1px solid #5e1508;
+        transform: scale(var(--ui-scale));
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      #world-map-canvas {
+        width: 100%;
+        max-width: 460px;
+        height: auto;
+        border: 1px solid #5e1508;
+        background: #070709;
+        cursor: grab;
+        touch-action: none;
+      }
+      .map-toolbar {
+        display: flex;
+        gap: 8px;
       }
 
       /* Menu Inicial & Menu de Pausa (tipografia limpa vertical) */
@@ -1054,7 +1147,8 @@
       </div>
     </div>
     <div id="touch-top-right" class="touch-top-right">
-      <button id="touch-pause-btn" class="touch-top-btn" type="button">II</button>
+      <button id="touch-map-btn" class="touch-top-btn" type="button" title="Mapa (M)">M</button>
+      <button id="touch-pause-btn" class="touch-top-btn" type="button" title="Pausa (ESC)">II</button>
     </div>
 
     <!-- Menu Inicial -->
@@ -1184,7 +1278,7 @@
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Iluminação (Dreamy)</span>
+            <span class="setting-bar-label">Iluminação</span>
             <div class="setting-bar-control">
               <button id="light-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
               <span id="light-value-label" class="cycle-value">Média</span>
@@ -1192,7 +1286,7 @@
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Nuvens (BetterClouds)</span>
+            <span class="setting-bar-label">Nuvens</span>
             <div class="setting-bar-control">
               <button id="clouds-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
               <span id="clouds-value-label" class="cycle-value">Ligadas</span>
@@ -1200,11 +1294,19 @@
             </div>
           </div>
           <div class="setting-bar-row">
-            <span class="setting-bar-label">Névoa (Enhanced Fog)</span>
+            <span class="setting-bar-label">Névoa</span>
             <div class="setting-bar-control">
               <button id="fog-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
               <span id="fog-value-label" class="cycle-value">Ligada</span>
               <button id="fog-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Movimento de Folhas e Gramas</span>
+            <div class="setting-bar-control">
+              <button id="wind-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="wind-value-label" class="cycle-value">Ligado</span>
+              <button id="wind-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
           <div class="setting-bar-row">
@@ -1284,6 +1386,67 @@
           <div id="creative-category-tabs"></div>
           <div id="creative-catalog"></div>
         </div>
+      </div>
+    </div>
+
+    <!-- Mapa Explorado (M) -->
+    <div id="map-modal" class="modal-backdrop">
+      <div class="map-panel">
+        <button id="close-map-btn" class="close-x-btn" type="button" aria-label="Fechar">✕</button>
+        <h2 class="panel-title">Mapa</h2>
+        <canvas id="world-map-canvas" width="460" height="320"></canvas>
+        <div class="map-toolbar">
+          <button id="map-zoom-out-btn" class="craft-btn" type="button">−</button>
+          <button id="map-center-btn" class="craft-btn primary" type="button">Centralizar</button>
+          <button id="map-zoom-in-btn" class="craft-btn" type="button">+</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirmação de Exclusão de Mundo -->
+    <div id="confirm-delete-modal" class="modal-backdrop">
+      <div class="prompt-box">
+        <h2 class="panel-title" style="margin: 0">Excluir Mundo</h2>
+        <div id="confirm-delete-msg" class="prompt-message">
+          Tem certeza que deseja eliminar este mapa?
+        </div>
+        <div class="prompt-buttons">
+          <button id="confirm-delete-cancel" class="craft-btn" type="button">Cancelar</button>
+          <button id="confirm-delete-ok" class="craft-btn primary" type="button">Excluir</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tela de Carregamento (5s ao entrar no mundo) -->
+    <div id="loading-screen" class="modal-backdrop">
+      <div class="loading-box">
+        <img class="menu-logo" src="./UI/antimathera.png" alt="Antimathera" />
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+        <div id="loading-text" class="loading-text">Carregando mundo...</div>
+      </div>
+    </div>
+
+    <!-- Notificação de Controles na Tela -->
+    <div id="controls-prompt-modal" class="modal-backdrop">
+      <div class="prompt-box">
+        <h2 class="panel-title" style="margin: 0">Controles na Tela</h2>
+        <div class="prompt-message">
+          Deseja jogar com os controles na tela ligados ou ocultos?
+        </div>
+        <div class="prompt-buttons">
+          <button id="prompt-controls-on" class="craft-btn primary" type="button">
+            Controles Ligados
+          </button>
+          <button id="prompt-controls-off" class="craft-btn" type="button">
+            Controles Ocultos
+          </button>
+        </div>
+        <label class="prompt-check-row">
+          <input id="prompt-dont-show-again" type="checkbox" />
+          <span>Não mostrar esta notificação outras vezes</span>
+        </label>
       </div>
     </div>
 
