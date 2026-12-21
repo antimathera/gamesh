@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Antimathera — Mundo Procedural</title>
+    <link rel="icon" type="image/png" href="./UI/antimathera.png" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0a0a0b;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      }
+      canvas {
+        display: block;
+      }
+      #crosshair {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        width: 14px;
+        height: 14px;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+        z-index: 5;
+      }
+      #crosshair.active {
+        opacity: 0.9;
+      }
+      #crosshair::before,
+      #crosshair::after {
+        content: '';
+        position: absolute;
+        background: #ffffff;
+        box-shadow: 0 0 2px rgba(0, 0, 0, 0.75);
+      }
+      #crosshair::before {
+        top: 6px;
+        left: 0;
+        width: 14px;
+        height: 2px;
+      }
+      #crosshair::after {
+        top: 0;
+        left: 6px;
+        width: 2px;
+        height: 14px;
+      }
+      #underwater-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(36, 128, 224, 0.35);
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+        z-index: 4;
+      }
+      #underwater-overlay.active {
+        opacity: 1;
+      }
+
+      /* Barras de Vida e Stamina (modo Sobrevivência) */
+      #survival-bars {
+        position: fixed;
+        bottom: 84px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        pointer-events: none;
+        user-select: none;
+        z-index: 15;
+      }
+      .stat-bar {
+        position: relative;
+        width: 224px;
+        height: 17px;
+      }
+      .stat-bar img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: fill;
+        image-rendering: pixelated;
+        display: block;
+      }
+      .stat-bar-fill {
+        clip-path: inset(0 0% 0 0);
+        transition: clip-path 0.08s linear;
+      }
+
+      /* Hotbar de 9 slots */
+      #hotbar-item-name {
+        position: fixed;
+        bottom: 112px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 4px 12px;
+        border-radius: 4px;
+        background: rgba(10, 10, 11, 0.9);
+        border: 1px solid #5e1508;
+        color: #f8d838;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.4px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        user-select: none;
+        z-index: 31;
+      }
+      #hotbar-item-name.visible {
+        opacity: 1;
+      }
+      #hotbar {
+        position: fixed;
+        bottom: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 2px;
+        padding: 4px;
+        border-radius: 6px;
+        background: rgba(10, 10, 11, 0.78);
+        border: 1px solid #5e1508;
+        backdrop-filter: blur(6px);
+        box-shadow: 0 8px 24px rgba(10, 10, 11, 0.65);
+        user-select: none;
+        z-index: 30;
+      }
+      .hotbar-slot,
+      .inv-slot {
+        position: relative;
+        width: 52px;
+        height: 52px;
+        border: 0;
+        background-color: transparent;
+        background-image: url('./UI/slot.png');
+        background-size: 100% 100%;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform 0.1s ease, filter 0.1s ease;
+      }
+      .hotbar-slot.selected {
+        background-image: url('./UI/slot_selected.png');
+        transform: translateY(-2px);
+      }
+      .hotbar-slot.drag-over,
+      .inv-slot.drag-over {
+        filter: drop-shadow(0 0 6px #f29e12) brightness(1.2);
+        transform: scale(1.04);
+      }
+      .hotbar-slot img,
+      .inv-slot img {
+        position: relative;
+        width: 32px;
+        height: 32px;
+        object-fit: contain;
+        image-rendering: pixelated;
+        pointer-events: none;
+        z-index: 2;
+      }
+      .slot-count {
+        position: absolute;
+        bottom: 4px;
+        right: 6px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #f8d838;
+        text-shadow: 0 1px 2px #0a0a0b;
+        pointer-events: none;
+        z-index: 2;
+      }
+
+      /* Backdrop geral estilo Hytale com paleta Antimathera */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 40%, rgba(94, 21, 8, 0.28), rgba(10, 10, 11, 0.84));
+        backdrop-filter: blur(6px);
+        z-index: 25;
+      }
+      .modal-backdrop.open {
+        display: flex;
+      }
+
+      /* Menu Inicial & Menu de Pausa (tipografia limpa vertical) */
+      .clean-menu-panel {
+        width: min(360px, 90vw);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        user-select: none;
+      }
+      .menu-logo {
+        display: block;
+        width: 240px;
+        height: auto;
+        margin-bottom: 22px;
+        filter: drop-shadow(0 8px 18px rgba(10, 10, 11, 0.95));
+      }
+      .clean-menu-list {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+      }
+      .clean-menu-divider {
+        width: 180px;
+        height: 1px;
+        margin: 8px 0;
+        background: linear-gradient(90deg, transparent, #5e1508, #b5360b, #5e1508, transparent);
+      }
+      .clean-menu-btn {
+        width: 100%;
+        padding: 11px 16px;
+        border: 0;
+        background: transparent;
+        color: #f29e12;
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 1.4px;
+        text-transform: uppercase;
+        cursor: pointer;
+        text-shadow: 0 2px 6px #0a0a0b;
+        transition: color 0.14s ease, transform 0.14s ease, background 0.14s ease;
+      }
+      .clean-menu-btn:hover {
+        color: #f8d838;
+        transform: scale(1.04);
+        background: linear-gradient(90deg, transparent, rgba(181, 54, 11, 0.25), transparent);
+      }
+      .clean-menu-btn.primary {
+        color: #f8d838;
+      }
+      .clean-menu-btn.primary:hover {
+        color: #ffffff;
+        background: linear-gradient(90deg, transparent, rgba(226, 99, 21, 0.35), transparent);
+      }
+
+      /* Painel de Configurações (estilo Hytale Settings) */
+      .settings-panel {
+        position: relative;
+        width: min(680px, 94vw);
+        max-height: 84vh;
+        display: flex;
+        flex-direction: column;
+        padding: 24px 28px 20px;
+        background: rgba(10, 10, 11, 0.94);
+        border: 1px solid #5e1508;
+        box-shadow: 0 22px 50px rgba(10, 10, 11, 0.92), inset 0 1px 0 rgba(242, 158, 18, 0.2);
+        user-select: none;
+      }
+      .panel-title {
+        margin: 0 0 14px;
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        text-align: center;
+        color: #f8d838;
+        text-shadow: 0 2px 6px #0a0a0b;
+      }
+      .hytale-tabs {
+        display: flex;
+        justify-content: center;
+        gap: 24px;
+        border-bottom: 1px solid #5e1508;
+        margin-bottom: 18px;
+      }
+      .hytale-tab {
+        padding: 8px 4px 10px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        color: #b5360b;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: color 0.14s ease, border-color 0.14s ease;
+      }
+      .hytale-tab:hover {
+        color: #f29e12;
+      }
+      .hytale-tab.active {
+        color: #f8d838;
+        border-bottom-color: #f8d838;
+      }
+      .settings-body {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        overflow-y: auto;
+        padding-right: 4px;
+      }
+      .setting-section-label {
+        margin: 12px 0 4px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+        text-transform: uppercase;
+        color: #e26315;
+      }
+      .setting-bar-row {
+        display: grid;
+        grid-template-columns: 1fr 250px;
+        align-items: center;
+        min-height: 40px;
+        background: rgba(24, 14, 11, 0.85);
+        border: 1px solid rgba(94, 21, 8, 0.65);
+        transition: border-color 0.14s ease;
+      }
+      .setting-bar-row:hover {
+        border-color: #b5360b;
+      }
+      .setting-bar-label {
+        padding: 0 14px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #f29e12;
+      }
+      .setting-bar-control {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 12px;
+        background: rgba(10, 10, 11, 0.72);
+        border-left: 1px solid rgba(94, 21, 8, 0.65);
+      }
+      .cycle-arrow-btn {
+        width: 26px;
+        height: 26px;
+        border: 0;
+        background: transparent;
+        color: #b5360b;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: color 0.12s ease, transform 0.12s ease;
+      }
+      .cycle-arrow-btn:hover {
+        color: #f8d838;
+        transform: scale(1.15);
+      }
+      .cycle-value {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        color: #f8d838;
+        text-align: center;
+      }
+      .slider-control {
+        gap: 10px;
+      }
+      .hytale-range {
+        -webkit-appearance: none;
+        appearance: none;
+        flex: 1;
+        height: 3px;
+        background: #5e1508;
+        outline: none;
+        cursor: pointer;
+      }
+      .hytale-range::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 12px;
+        height: 12px;
+        background: #f8d838;
+        border: 2px solid #b5360b;
+        transform: rotate(45deg);
+        cursor: pointer;
+        box-shadow: 0 0 6px rgba(242, 158, 18, 0.6);
+      }
+      .hytale-range::-moz-range-thumb {
+        width: 12px;
+        height: 12px;
+        background: #f8d838;
+        border: 2px solid #b5360b;
+        border-radius: 0;
+        transform: rotate(45deg);
+        cursor: pointer;
+      }
+      .slider-readout {
+        min-width: 58px;
+        text-align: right;
+        font-size: 12px;
+        font-weight: 700;
+        color: #f8d838;
+      }
+      .panel-footer {
+        display: flex;
+        justify-content: center;
+        margin-top: 18px;
+        padding-top: 12px;
+        border-top: 1px solid #5e1508;
+      }
+      .footer-action-btn {
+        padding: 9px 28px;
+        border: 1px solid #f29e12;
+        background: linear-gradient(180deg, #e26315 0%, #b5360b 100%);
+        color: #f8d838;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: filter 0.14s ease, transform 0.1s ease;
+      }
+      .footer-action-btn:hover {
+        filter: brightness(1.15);
+      }
+
+      /* Painel do Inventário (estilo Hytale + paleta Antimathera) */
+      #inventory-modal {
+        padding-bottom: 84px;
+      }
+      .inv-card {
+        position: relative;
+        width: min(380px, 92vw);
+        padding: 18px 20px 20px;
+        background: rgba(10, 10, 11, 0.95);
+        border: 1px solid #5e1508;
+        box-shadow: 0 22px 50px rgba(10, 10, 11, 0.92), inset 0 1px 0 rgba(242, 158, 18, 0.2);
+        user-select: none;
+      }
+      .close-x-btn {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        width: 26px;
+        height: 26px;
+        border: 1px solid #5e1508;
+        background: #0a0a0b;
+        color: #f29e12;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      }
+      .close-x-btn:hover {
+        background: #b5360b;
+        border-color: #f8d838;
+        color: #f8d838;
+      }
+      .inv-tabs {
+        display: flex;
+        justify-content: center;
+        gap: 18px;
+        border-bottom: 1px solid #5e1508;
+        margin-bottom: 14px;
+      }
+      #inventory-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 52px);
+        gap: 2px;
+        justify-content: center;
+      }
+      #creative-category-tabs {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid rgba(94, 21, 8, 0.6);
+        padding-bottom: 6px;
+      }
+      .cat-tab {
+        padding: 4px 6px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        color: #b5360b;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      .cat-tab:hover {
+        color: #f29e12;
+      }
+      .cat-tab.active {
+        color: #f8d838;
+        border-bottom-color: #f8d838;
+      }
+      #creative-catalog {
+        display: grid;
+        grid-template-columns: repeat(5, 52px);
+        gap: 2px;
+        justify-content: center;
+        max-height: 224px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+      .creative-source {
+        height: 52px;
+      }
+      #player-tab-panel {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      #player-preview-canvas {
+        border: 1px solid #5e1508;
+        background: radial-gradient(circle at 50% 40%, rgba(226, 99, 21, 0.18), rgba(10, 10, 11, 0.92));
+        cursor: grab;
+      }
+
+      /* Controles Touch (Mobile) */
+      #touch-controls {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        user-select: none;
+        touch-action: none;
+        z-index: 22;
+      }
+      #touch-joystick-zone {
+        position: fixed;
+        left: 20px;
+        bottom: 92px;
+        width: 122px;
+        height: 122px;
+        border-radius: 50%;
+        border: 2px solid #5e1508;
+        background: rgba(10, 10, 11, 0.45);
+        pointer-events: auto;
+        touch-action: none;
+      }
+      #touch-joystick-knob {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 48px;
+        height: 48px;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        border: 2px solid #f8d838;
+        background: radial-gradient(circle, #e26315, #b5360b);
+        box-shadow: 0 2px 10px rgba(10, 10, 11, 0.8);
+        pointer-events: none;
+      }
+      .touch-actions-right {
+        position: fixed;
+        right: 18px;
+        bottom: 92px;
+        display: grid;
+        grid-template-columns: repeat(2, 62px);
+        gap: 8px;
+        pointer-events: auto;
+      }
+      .touch-top-right {
+        position: fixed;
+        top: 14px;
+        right: 14px;
+        display: flex;
+        gap: 8px;
+        pointer-events: auto;
+      }
+      .touch-btn {
+        height: 52px;
+        padding: 0 10px;
+        border: 1px solid #f29e12;
+        border-radius: 10px;
+        background: rgba(10, 10, 11, 0.72);
+        color: #f8d838;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        touch-action: none;
+      }
+      .touch-btn:active {
+        background: #b5360b;
+      }
+      .touch-top-btn {
+        width: 44px;
+        height: 40px;
+        padding: 0;
+        font-size: 14px;
+      }
+      @media (max-width: 760px) {
+        .hotbar-slot,
+        .inv-slot {
+          width: 40px;
+          height: 40px;
+        }
+        .hotbar-slot img,
+        .inv-slot img {
+          width: 24px;
+          height: 24px;
+        }
+        .stat-bar {
+          width: 150px;
+          height: 12px;
+        }
+        #survival-bars {
+          bottom: 68px;
+        }
+        #hotbar-item-name {
+          bottom: 90px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="underwater-overlay"></div>
+    <div id="crosshair"></div>
+    <div id="survival-bars" style="display: none">
+      <div class="stat-bar" aria-label="Vida">
+        <img src="./UI/life_zero.png" alt="" />
+        <img id="life-fill" class="stat-bar-fill" src="./UI/life_full.png" alt="" />
+      </div>
+      <div class="stat-bar" aria-label="Stamina">
+        <img src="./UI/stamina_zero.png" alt="" />
+        <img id="stamina-fill" class="stat-bar-fill" src="./UI/stamina_full.png" alt="" />
+      </div>
+    </div>
+    <div id="hotbar-item-name"></div>
+    <div id="hotbar" style="display: none"></div>
+
+    <!-- Controles Touch (Mobile) -->
+    <div id="touch-controls" style="display: none">
+      <div id="touch-joystick-zone">
+        <div id="touch-joystick-knob"></div>
+      </div>
+      <div class="touch-top-right">
+        <button id="touch-inv-btn" class="touch-btn touch-top-btn" type="button">E</button>
+        <button id="touch-pause-btn" class="touch-btn touch-top-btn" type="button">II</button>
+      </div>
+      <div class="touch-actions-right">
+        <button id="touch-break-btn" class="touch-btn" type="button">Quebrar</button>
+        <button id="touch-place-btn" class="touch-btn" type="button">Colocar</button>
+        <button id="touch-jump-btn" class="touch-btn" type="button">Pular</button>
+        <button id="touch-descend-btn" class="touch-btn" type="button">Descer</button>
+      </div>
+    </div>
+
+    <!-- Menu Inicial -->
+    <div id="main-menu" class="modal-backdrop open">
+      <div class="clean-menu-panel">
+        <img class="menu-logo" src="./UI/antimathera.png" alt="Antimathera" />
+        <div class="clean-menu-list">
+          <button id="main-play-btn" class="clean-menu-btn primary" type="button">Jogar</button>
+          <button id="main-new-world-btn" class="clean-menu-btn" type="button">
+            Criar Novo Mundo
+          </button>
+          <div class="clean-menu-divider"></div>
+          <button id="main-settings-btn" class="clean-menu-btn" type="button">Configurações</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menu de Pausa -->
+    <div id="pause-menu" class="modal-backdrop">
+      <div class="clean-menu-panel">
+        <img class="menu-logo" src="./UI/antimathera.png" alt="Antimathera" />
+        <div class="clean-menu-list">
+          <button id="resume-btn" class="clean-menu-btn primary" type="button">
+            Voltar ao Jogo
+          </button>
+          <div class="clean-menu-divider"></div>
+          <button id="open-inv-btn" class="clean-menu-btn" type="button">Inventário</button>
+          <button id="settings-btn" class="clean-menu-btn" type="button">Configurações</button>
+          <div class="clean-menu-divider"></div>
+          <button id="quit-to-menu-btn" class="clean-menu-btn" type="button">
+            Sair para o Menu Inicial
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Configurações (estilo Hytale) -->
+    <div id="settings-modal" class="modal-backdrop">
+      <div class="settings-panel">
+        <h2 class="panel-title">Configurações</h2>
+        <div class="hytale-tabs">
+          <button id="set-tab-general" class="hytale-tab active" type="button">Geral</button>
+          <button id="set-tab-camera" class="hytale-tab" type="button">Câmera</button>
+          <button id="set-tab-video" class="hytale-tab" type="button">Vídeo</button>
+        </div>
+
+        <div id="settings-panel-general" class="settings-body">
+          <div class="setting-section-label">Jogabilidade</div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Modo de Jogo</span>
+            <div class="setting-bar-control">
+              <button id="mode-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="mode-value-label" class="cycle-value">Sobrevivência</span>
+              <button id="mode-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Horário (Dia / Noite)</span>
+            <div class="setting-bar-control">
+              <button id="time-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="time-value-label" class="cycle-value">Ciclo Auto</span>
+              <button id="time-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="settings-panel-camera" class="settings-body" style="display: none">
+          <div class="setting-section-label">Ponto de Vista</div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Distância da Câmera</span>
+            <div class="setting-bar-control slider-control">
+              <input
+                id="viewpoint-slider"
+                class="hytale-range"
+                type="range"
+                min="-0.4"
+                max="4.5"
+                step="0.1"
+                value="0"
+              />
+              <span id="viewpoint-value" class="slider-readout">1ª Pessoa</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="settings-panel-video" class="settings-body" style="display: none">
+          <div class="setting-section-label">Gráficos e Atmosfera</div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Campo de Visão</span>
+            <div class="setting-bar-control slider-control">
+              <input
+                id="view-distance-slider"
+                class="hytale-range"
+                type="range"
+                min="32"
+                max="500"
+                step="16"
+                value="100"
+              />
+              <span id="view-distance-value" class="slider-readout">100</span>
+            </div>
+          </div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Iluminação (Dreamy)</span>
+            <div class="setting-bar-control">
+              <button id="light-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="light-value-label" class="cycle-value">Média</span>
+              <button id="light-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Nuvens (BetterClouds)</span>
+            <div class="setting-bar-control">
+              <button id="clouds-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="clouds-value-label" class="cycle-value">Ligadas</span>
+              <button id="clouds-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Névoa (Enhanced Fog)</span>
+            <div class="setting-bar-control">
+              <button id="fog-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="fog-value-label" class="cycle-value">Ligada</span>
+              <button id="fog-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Controles Touch (Mobile)</span>
+            <div class="setting-bar-control">
+              <button id="touch-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="touch-value-label" class="cycle-value">Auto</span>
+              <button id="touch-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <button id="settings-back-btn" class="footer-action-btn" type="button">Voltar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inventário (20 slots, aba Player 3D e Criativo por categoria) -->
+    <div id="inventory-modal" class="modal-backdrop">
+      <div class="inv-card">
+        <button id="close-inv-btn" class="close-x-btn" type="button" aria-label="Fechar">✕</button>
+        <div class="inv-tabs">
+          <button id="tab-inv-btn" class="hytale-tab active" type="button">Inventário</button>
+          <button id="tab-player-btn" class="hytale-tab" type="button">Player</button>
+          <button id="tab-creative-btn" class="hytale-tab" type="button" style="display: none">
+            Criativo
+          </button>
+        </div>
+        <div id="inv-tab-panel">
+          <div id="inventory-grid"></div>
+        </div>
+        <div id="player-tab-panel" style="display: none">
+          <canvas id="player-preview-canvas" width="220" height="250"></canvas>
+        </div>
+        <div id="creative-tab-panel" style="display: none">
+          <div id="creative-category-tabs"></div>
+          <div id="creative-catalog"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

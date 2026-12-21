@@ -1,0 +1,977 @@
+import * as THREE from 'three';
+import { loadBlockRegistry } from './blocks/blockRegistry.js';
+import { createSolidBlockAtlas } from './blocks/blockAtlas.js';
+import { generateProceduralWorld } from './world/worldGenerator.js';
+import { createPlayerController } from './player/playerController.js';
+import { createPlayerModel } from './player/playerModel.js';
+import { loadDynamicSkyCubemap, loadNightSkyCubemap } from './world/skyCubemap.js';
+import { createDayNightCycle } from './world/dayNightCycle.js';
+import { createBetterClouds } from './world/betterClouds.js';
+import { createEnhancedFog } from './world/enhancedFog.js';
+import { createPostProcessing } from './world/postProcessing.js';
+import { render3DItemIcons } from './ui/itemIcons.js';
+import { createInventorySystem } from './ui/inventorySystem.js';
+import { createPlayerPreview } from './ui/playerPreview.js';
+import { createTouchControls } from './ui/touchControls.js';
+import { createDestroyOverlay } from './world/destroyOverlay.js';
+import { createItemDropManager } from './world/itemDrops.js';
+import { createLeafParticleSystem } from './world/leafParticles.js';
+
+const WORLD_SIZE = 1000;
+const MIN_HEIGHT = 50;
+const MAX_HEIGHT = 86;
+const WATER_LEVEL = 54;
+const MAX_HEARTS = 7;
+let viewDistanceBlocks = 100;
+
+const BREAK_TIMES = {
+  grass_plant: 0.12,
+  grass_vari1: 0.12,
+  grass_flowers: 0.12,
+  grass_verytall: 0.18,
+  cotton_stage_1: 0.15,
+  cotton_stage_2: 0.15,
+  cotton_stage_3: 0.15,
+  cotton_stage_4: 0.15,
+  leaves: 0.35,
+  leaves_dry: 0.35,
+  leaves_cedar: 0.35,
+  leaves_birch: 0.35,
+  leaves_aspen: 0.35,
+  soil_sand: 0.9,
+  soil_gravel: 1.0,
+  soil_gravel_mossy: 1.0,
+  soil_gravel_sand: 0.95,
+  soil_dirt: 1.1,
+  soil_dirt_dry: 1.1,
+  dirty: 1.1,
+  grass: 1.3,
+  wood_trunk: 1.8,
+  wood_trunk_full: 1.8,
+  wood_trunk_dry: 1.8,
+  wood_trunk_dry_full: 1.8,
+  wood_trunk_cedar: 1.8,
+  wood_trunk_cedar_full: 1.8,
+  wood_trunk_birch: 1.8,
+  wood_trunk_birch_full: 1.8,
+  wood_trunk_aspen: 1.8,
+  wood_trunk_aspen_full: 1.8,
+  wood_drywood_planks: 1.4,
+  wood_softwood_planks: 1.4,
+  wood_redwood_planks: 1.4,
+  wood_lightwood_planks: 1.4,
+  rock: 3.2,
+  rock_stone: 3.2,
+  rock_stone_mossy: 3.2,
+  rock_stone_cobble: 3.0,
+  rock_stone_cobble_mossy: 3.0,
+  rock_marble: 3.4,
+  rock_marble_cobble: 3.2,
+  rock_limestone_cobble: 2.9,
+  rock_basalt: 3.8,
+  rock_basalt_cobblestone: 3.5,
+  rock_stone_brick: 3.2,
+  rock_stone_brick_decorative: 3.2,
+  rock_stone_brick_mossy: 3.2,
+  rock_stone_brick_ornate: 3.2,
+  rock_stone_brick_smooth: 3.2,
+  rock_marble_brick_decorative: 3.4,
+  rock_marble_brick_ornate: 3.4,
+  rock_marble_brick_side: 3.4,
+  rock_limestone_brick: 3.0,
+  rock_limestone_brick_decorative: 3.0,
+  rock_limestone_brick_ornate: 3.0,
+  rock_limestone_brick_side: 3.0,
+  rock_basalt_brick: 3.8,
+  rock_basalt_brick_decorative: 3.8,
+  rock_basalt_brick_ornate: 3.8,
+  rock_basalt_brick_smooth: 3.8,
+};
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x68b5ff);
+
+const camera = new THREE.PerspectiveCamera(
+  70,
+  window.innerWidth / window.innerHeight,
+  0.08 * 16,
+  650
+);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+document.body.appendChild(renderer.domElement);
+
+// Iluminação diurna equilibrada vinda de cima
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.95);
+scene.add(ambientLight);
+
+const hemiLight = new THREE.HemisphereLight(0xf0f7ff, 0x8d7b68, 1.1);
+scene.add(hemiLight);
+
+const dirLight = new THREE.DirectionalLight(0xfffbe8, 1.85);
+dirLight.position.set(10, 65, 10);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(1024, 1024);
+dirLight.shadow.bias = -0.0005;
+dirLight.shadow.normalBias = 0.03;
+dirLight.shadow.camera.near = 5;
+dirLight.shadow.camera.far = 120;
+const shadowBound = 42;
+dirLight.shadow.camera.left = -shadowBound;
+dirLight.shadow.camera.right = shadowBound;
+dirLight.shadow.camera.top = shadowBound;
+dirLight.shadow.camera.bottom = -shadowBound;
+scene.add(dirLight);
+scene.add(dirLight.target);
+
+// Elementos da UI
+const crosshairEl = document.getElementById('crosshair');
+const underwaterEl = document.getElementById('underwater-overlay');
+const survivalBarsEl = document.getElementById('survival-bars');
+const lifeFillEl = document.getElementById('life-fill');
+const staminaFillEl = document.getElementById('stamina-fill');
+const hotbarEl = document.getElementById('hotbar');
+const hotbarItemNameEl = document.getElementById('hotbar-item-name');
+
+const mainMenuEl = document.getElementById('main-menu');
+const mainPlayBtn = document.getElementById('main-play-btn');
+const mainNewWorldBtn = document.getElementById('main-new-world-btn');
+const mainSettingsBtn = document.getElementById('main-settings-btn');
+
+const pauseMenuEl = document.getElementById('pause-menu');
+const resumeBtn = document.getElementById('resume-btn');
+const openInvBtn = document.getElementById('open-inv-btn');
+const settingsBtn = document.getElementById('settings-btn');
+const quitToMenuBtn = document.getElementById('quit-to-menu-btn');
+
+const settingsModalEl = document.getElementById('settings-modal');
+const settingsBackBtn = document.getElementById('settings-back-btn');
+const setTabGeneral = document.getElementById('set-tab-general');
+const setTabCamera = document.getElementById('set-tab-camera');
+const setTabVideo = document.getElementById('set-tab-video');
+const settingsPanelGeneral = document.getElementById('settings-panel-general');
+const settingsPanelCamera = document.getElementById('settings-panel-camera');
+const settingsPanelVideo = document.getElementById('settings-panel-video');
+
+const modePrevBtn = document.getElementById('mode-prev-btn');
+const modeNextBtn = document.getElementById('mode-next-btn');
+const modeValueLabel = document.getElementById('mode-value-label');
+const timePrevBtn = document.getElementById('time-prev-btn');
+const timeNextBtn = document.getElementById('time-next-btn');
+const timeValueLabel = document.getElementById('time-value-label');
+const lightPrevBtn = document.getElementById('light-prev-btn');
+const lightNextBtn = document.getElementById('light-next-btn');
+const lightValueLabel = document.getElementById('light-value-label');
+const cloudsPrevBtn = document.getElementById('clouds-prev-btn');
+const cloudsNextBtn = document.getElementById('clouds-next-btn');
+const cloudsValueLabel = document.getElementById('clouds-value-label');
+const fogPrevBtn = document.getElementById('fog-prev-btn');
+const fogNextBtn = document.getElementById('fog-next-btn');
+const fogValueLabel = document.getElementById('fog-value-label');
+const touchPrevBtn = document.getElementById('touch-prev-btn');
+const touchNextBtn = document.getElementById('touch-next-btn');
+const touchValueLabel = document.getElementById('touch-value-label');
+const touchControlsEl = document.getElementById('touch-controls');
+
+const viewpointSlider = document.getElementById('viewpoint-slider');
+const viewpointValueEl = document.getElementById('viewpoint-value');
+const viewDistanceSlider = document.getElementById('view-distance-slider');
+const viewDistanceValueEl = document.getElementById('view-distance-value');
+
+const inventoryModalEl = document.getElementById('inventory-modal');
+const inventoryGridEl = document.getElementById('inventory-grid');
+const creativeCategoryTabsEl = document.getElementById('creative-category-tabs');
+const creativeCatalogEl = document.getElementById('creative-catalog');
+const tabInvBtn = document.getElementById('tab-inv-btn');
+const tabPlayerBtn = document.getElementById('tab-player-btn');
+const tabCreativeBtn = document.getElementById('tab-creative-btn');
+const invTabPanel = document.getElementById('inv-tab-panel');
+const playerTabPanel = document.getElementById('player-tab-panel');
+const creativeTabPanel = document.getElementById('creative-tab-panel');
+const playerPreviewCanvas = document.getElementById('player-preview-canvas');
+const closeInvBtn = document.getElementById('close-inv-btn');
+
+let inMainMenu = true;
+let settingsReturnTo = 'main'; // 'main' | 'pause'
+let isInventoryOpen = false;
+let activeInventoryTab = 'inv'; // 'inv' | 'player' | 'creative'
+let gameMode = 'survival';
+let timeMode = 'auto';
+let cloudsEnabled = true;
+let fogEnabled = true;
+const MAX_HEALTH = 100;
+let health = MAX_HEALTH;
+let staminaValue = 100;
+let lightingQuality = 'medium'; // 'low' | 'medium' | 'high'
+
+function renderSurvivalBars() {
+  if (inMainMenu || gameMode !== 'survival') {
+    survivalBarsEl.style.display = 'none';
+    return;
+  }
+  survivalBarsEl.style.display = 'flex';
+  const lifePct = Math.max(0, Math.min(100, (health / MAX_HEALTH) * 100));
+  const staminaPct = Math.max(0, Math.min(100, staminaValue));
+  lifeFillEl.style.clipPath = `inset(0 ${(100 - lifePct).toFixed(1)}% 0 0)`;
+  staminaFillEl.style.clipPath = `inset(0 ${(100 - staminaPct).toFixed(1)}% 0 0)`;
+}
+
+function isPlayingActive() {
+  return (
+    !inMainMenu &&
+    !isInventoryOpen &&
+    !pauseMenuEl.classList.contains('open') &&
+    !settingsModalEl.classList.contains('open') &&
+    (player.controls.isLocked || touchControls.isEnabled())
+  );
+}
+
+function updateCrosshair() {
+  crosshairEl.classList.toggle('active', isPlayingActive());
+}
+
+function updateHudVisibility() {
+  hotbarEl.style.display = !inMainMenu && gameMode !== 'spectator' ? 'flex' : 'none';
+  renderSurvivalBars();
+  updateCrosshair();
+}
+
+const [registry, dayCubemap, nightCubemap] = await Promise.all([
+  loadBlockRegistry(),
+  loadDynamicSkyCubemap(512),
+  loadNightSkyCubemap(512),
+]);
+
+const blockSize = registry.grass.blockSize;
+camera.near = 0.08 * blockSize;
+camera.far = Math.max(250 * blockSize, (viewDistanceBlocks + 40) * blockSize);
+camera.updateProjectionMatrix();
+
+dirLight.shadow.camera.near = 5 * blockSize;
+dirLight.shadow.camera.far = 140 * blockSize;
+const scaledShadowBound = 36 * blockSize;
+dirLight.shadow.camera.left = -scaledShadowBound;
+dirLight.shadow.camera.right = scaledShadowBound;
+dirLight.shadow.camera.top = scaledShadowBound;
+dirLight.shadow.camera.bottom = -scaledShadowBound;
+dirLight.shadow.camera.updateProjectionMatrix();
+
+const dayNightCycle = createDayNightCycle({
+  scene,
+  renderer,
+  dayCubemap,
+  nightCubemap,
+  ambientLight,
+  hemiLight,
+  dirLight,
+  blockSize,
+});
+
+const betterClouds = createBetterClouds(scene, blockSize);
+const enhancedFog = createEnhancedFog(scene, blockSize);
+const postProcessing = createPostProcessing(renderer, scene, camera);
+
+const [solidAtlas, playerModel, playerPreview] = await Promise.all([
+  createSolidBlockAtlas(registry),
+  createPlayerModel(registry, blockSize),
+  createPlayerPreview(playerPreviewCanvas, registry),
+]);
+
+const destroyOverlay = createDestroyOverlay(scene, blockSize);
+const itemDrops = createItemDropManager(scene, registry, blockSize);
+const leafParticles = createLeafParticleSystem(scene, blockSize);
+
+const player = createPlayerController(camera, renderer.domElement, scene, playerModel, {
+  onLockChange(locked) {
+    if (locked) {
+      inMainMenu = false;
+      mainMenuEl.classList.remove('open');
+      pauseMenuEl.classList.remove('open');
+      settingsModalEl.classList.remove('open');
+      isInventoryOpen = false;
+      inventoryModalEl.classList.remove('open');
+      updateHudVisibility();
+    } else {
+      isMining = false;
+      miningProgress = 0;
+      miningTargetKey = null;
+      destroyOverlay.hide();
+      if (
+        !touchControls.isEnabled() &&
+        !isInventoryOpen &&
+        !inMainMenu &&
+        !settingsModalEl.classList.contains('open')
+      ) {
+        pauseMenuEl.classList.add('open');
+      }
+      updateCrosshair();
+    }
+  },
+  onUnderwaterChange(underwater) {
+    underwaterEl.classList.toggle('active', underwater);
+  },
+  onFallDamage(dmg) {
+    if (gameMode !== 'survival') return;
+    const damagePoints = (dmg / MAX_HEARTS) * MAX_HEALTH;
+    health = Math.max(0, health - damagePoints);
+    renderSurvivalBars();
+    if (health <= 0) {
+      health = MAX_HEALTH;
+      staminaValue = 100;
+      renderSurvivalBars();
+      player.respawn();
+    }
+  },
+  onStaminaChange(nextStamina) {
+    staminaValue = nextStamina;
+    renderSurvivalBars();
+  },
+});
+
+scene.background = null;
+scene.environment = dayCubemap;
+scene.environmentIntensity = 0.25;
+
+const itemIcons = await render3DItemIcons(registry);
+let itemNameTimer = null;
+
+function showItemName(itemId, persistent = false) {
+  if (itemNameTimer) {
+    clearTimeout(itemNameTimer);
+    itemNameTimer = null;
+  }
+  const label = itemId && itemIcons[itemId] ? itemIcons[itemId].label : '';
+  if (!label) {
+    hotbarItemNameEl.classList.remove('visible');
+    return;
+  }
+  hotbarItemNameEl.textContent = label;
+  hotbarItemNameEl.classList.add('visible');
+  if (!persistent) {
+    itemNameTimer = setTimeout(() => {
+      hotbarItemNameEl.classList.remove('visible');
+    }, 2000);
+  }
+}
+
+const inventory = createInventorySystem({
+  hotbarEl,
+  inventoryGridEl,
+  creativeCatalogEl,
+  creativeCategoryTabsEl,
+  creativeTabBtn: tabCreativeBtn,
+  itemIcons,
+  onSelectChange(itemId, userTriggered) {
+    player.setHeldItem(itemId);
+    playerPreview.setHeldItem(itemId);
+    if (userTriggered) {
+      showItemName(itemId);
+    }
+  },
+  onHoverItem(itemId, entering) {
+    if (entering) {
+      showItemName(itemId, true);
+    } else {
+      hotbarItemNameEl.classList.remove('visible');
+    }
+  },
+});
+
+function setInventoryTab(tab) {
+  if (tab === 'creative' && gameMode !== 'creative') {
+    tab = 'inv';
+  }
+  activeInventoryTab = tab;
+  tabInvBtn.classList.toggle('active', tab === 'inv');
+  tabPlayerBtn.classList.toggle('active', tab === 'player');
+  tabCreativeBtn.classList.toggle('active', tab === 'creative');
+
+  invTabPanel.style.display = tab === 'inv' ? '' : 'none';
+  playerTabPanel.style.display = tab === 'player' ? 'flex' : 'none';
+  creativeTabPanel.style.display = tab === 'creative' ? '' : 'none';
+  playerPreview.setActive(isInventoryOpen && tab === 'player');
+}
+
+tabInvBtn.addEventListener('click', () => setInventoryTab('inv'));
+tabPlayerBtn.addEventListener('click', () => setInventoryTab('player'));
+tabCreativeBtn.addEventListener('click', () => setInventoryTab('creative'));
+
+const GAME_MODES = [
+  { id: 'survival', label: 'Sobrevivência' },
+  { id: 'creative', label: 'Criativo' },
+  { id: 'spectator', label: 'Espectador' },
+];
+
+function setGameMode(nextMode) {
+  gameMode = nextMode;
+  const entry = GAME_MODES.find((m) => m.id === nextMode) ?? GAME_MODES[0];
+  modeValueLabel.textContent = entry.label;
+
+  if (nextMode === 'survival') {
+    health = MAX_HEALTH;
+    staminaValue = 100;
+  }
+
+  player.setSpectatorMode(nextMode === 'spectator');
+  if (nextMode !== 'spectator') {
+    player.setCanFly(nextMode === 'creative');
+  }
+
+  inventory.setGameMode(nextMode);
+  if (nextMode !== 'creative' && activeInventoryTab === 'creative') {
+    setInventoryTab('inv');
+  }
+  updateHudVisibility();
+}
+
+setGameMode('survival');
+
+// Contorno de seleção do bloco mirado
+const highlightBox = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(blockSize * 1.005, blockSize * 1.005, blockSize * 1.005)),
+  new THREE.LineBasicMaterial({ color: 0x111111 })
+);
+highlightBox.visible = false;
+scene.add(highlightBox);
+
+let currentWorldGroup = null;
+let currentWorldData = null;
+let targetBlock = null;
+let isMining = false;
+let miningProgress = 0;
+let miningTargetKey = null;
+let swingCooldown = 0;
+
+const rayDir = new THREE.Vector3();
+const eyeOrigin = new THREE.Vector3();
+
+const LIGHTING_PRESETS = {
+  low: { label: 'Fraca', shadowsEnabled: false, mapSize: 512, shadowDistance: 0 },
+  medium: { label: 'Média', shadowsEnabled: true, mapSize: 1024, shadowDistance: 44 },
+  high: { label: 'Forte', shadowsEnabled: true, mapSize: 2048, shadowDistance: 64 },
+};
+const LIGHTING_ORDER = ['low', 'medium', 'high'];
+
+function setLightingQuality(quality) {
+  lightingQuality = quality;
+  const preset = LIGHTING_PRESETS[quality] ?? LIGHTING_PRESETS.medium;
+  lightValueLabel.textContent = preset.label;
+
+  renderer.shadowMap.enabled = preset.shadowsEnabled;
+  dirLight.castShadow = preset.shadowsEnabled;
+  postProcessing.setQuality(quality);
+
+  if (preset.shadowsEnabled && dirLight.shadow.mapSize.x !== preset.mapSize) {
+    dirLight.shadow.mapSize.set(preset.mapSize, preset.mapSize);
+    if (dirLight.shadow.map) {
+      dirLight.shadow.map.dispose();
+      dirLight.shadow.map = null;
+    }
+  }
+
+  if (currentWorldData) {
+    currentWorldData.setShadowConfig(preset.shadowsEnabled, preset.shadowDistance);
+  }
+  if (preset.shadowsEnabled) {
+    updateShadowFocus();
+  }
+}
+
+function updateShadowFocus() {
+  if (!LIGHTING_PRESETS[lightingQuality].shadowsEnabled) return;
+  dayNightCycle.update(0, camera, player.position);
+  renderer.shadowMap.needsUpdate = true;
+}
+
+function buildWorld(seed = Math.floor(Math.random() * 1_000_000)) {
+  if (currentWorldGroup) {
+    scene.remove(currentWorldGroup);
+    currentWorldGroup.traverse((child) => {
+      if (child.isInstancedMesh) {
+        child.dispose();
+      } else if (child.isMesh && child.geometry) {
+        child.geometry.dispose();
+      }
+    });
+  }
+
+  itemDrops.clear();
+  leafParticles.clear();
+  destroyOverlay.hide();
+
+  const preset = LIGHTING_PRESETS[lightingQuality];
+  const { group, worldData } = generateProceduralWorld(registry, solidAtlas, {
+    size: WORLD_SIZE,
+    minHeight: MIN_HEIGHT,
+    maxHeight: MAX_HEIGHT,
+    waterLevel: WATER_LEVEL,
+    viewDistance: viewDistanceBlocks,
+    shadowDistance: preset.shadowDistance,
+    shadowsEnabled: preset.shadowsEnabled,
+    seed,
+  });
+
+  currentWorldGroup = group;
+  currentWorldData = worldData;
+  scene.add(currentWorldGroup);
+
+  health = MAX_HEALTH;
+  staminaValue = 100;
+  renderSurvivalBars();
+  player.setWorldData(worldData);
+  player.respawn();
+  worldData.updateChunks(player.position.x, player.position.z);
+  updateShadowFocus();
+}
+
+setLightingQuality('medium');
+buildWorld(4219);
+
+function handleBreakStart() {
+  if (gameMode === 'spectator' || !targetBlock || !currentWorldData) return;
+  const targetType = currentWorldData.getBlockType(
+    targetBlock.bx,
+    targetBlock.by,
+    targetBlock.bz
+  );
+  if (gameMode === 'creative' || registry[targetType]?.isPlant) {
+    player.triggerSwing();
+    breakBlockAt(targetBlock);
+    return;
+  }
+  isMining = true;
+  miningProgress = 0;
+  miningTargetKey = null;
+}
+
+function handleBreakEnd() {
+  isMining = false;
+  miningProgress = 0;
+  miningTargetKey = null;
+  destroyOverlay.hide();
+}
+
+function handlePlaceBlock() {
+  if (gameMode === 'spectator' || !targetBlock || !currentWorldData) return;
+  const selected = inventory.getSelectedItem();
+  if (!selected) return;
+
+  const { prevBx, prevBy, prevBz } = targetBlock;
+  if (registry[selected.id]?.solid && player.overlapsBlock(prevBx, prevBy, prevBz)) {
+    return;
+  }
+
+  const placed = currentWorldData.placeBlock(prevBx, prevBy, prevBz, selected.id);
+  if (placed) {
+    player.triggerSwing();
+    inventory.consumeSelected();
+    renderer.shadowMap.needsUpdate = true;
+  }
+}
+
+const touchControls = createTouchControls({
+  containerEl: touchControlsEl,
+  domElement: renderer.domElement,
+  player,
+  onBreakStart: handleBreakStart,
+  onBreakEnd: handleBreakEnd,
+  onPlace: handlePlaceBlock,
+  onToggleInventory: () => toggleInventory(),
+  onOpenPause: () => {
+    handleBreakEnd();
+    pauseMenuEl.classList.add('open');
+    touchControls.setInGameplay(false);
+    updateCrosshair();
+  },
+});
+
+let touchModeSetting = 'auto'; // 'auto' | 'on' | 'off'
+const TOUCH_MODES = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'on', label: 'Ligado' },
+  { id: 'off', label: 'Desligado' },
+];
+
+function setTouchMode(mode) {
+  touchModeSetting = mode;
+  const entry = TOUCH_MODES.find((t) => t.id === mode) ?? TOUCH_MODES[0];
+  touchValueLabel.textContent = entry.label;
+  const enableTouch = mode === 'on' || (mode === 'auto' && touchControls.isTouchDevice);
+  touchControls.setEnabled(enableTouch);
+}
+
+touchPrevBtn.addEventListener('click', () => {
+  setTouchMode(cycleList(TOUCH_MODES.map((t) => t.id), touchModeSetting, -1));
+});
+touchNextBtn.addEventListener('click', () => {
+  setTouchMode(cycleList(TOUCH_MODES.map((t) => t.id), touchModeSetting, 1));
+});
+
+function toggleInventory(forceOpen) {
+  if (inMainMenu) return;
+  if (gameMode === 'spectator' && forceOpen !== false) return;
+  const nextState = forceOpen !== undefined ? forceOpen : !isInventoryOpen;
+  isInventoryOpen = nextState;
+
+  if (isInventoryOpen) {
+    handleBreakEnd();
+    pauseMenuEl.classList.remove('open');
+    settingsModalEl.classList.remove('open');
+    inventoryModalEl.classList.add('open');
+    touchControls.setInGameplay(false);
+    setInventoryTab(activeInventoryTab);
+    if (player.controls.isLocked) {
+      player.unlock();
+    }
+    updateCrosshair();
+  } else {
+    playerPreview.setActive(false);
+    inventoryModalEl.classList.remove('open');
+    enterWorld();
+  }
+}
+
+function breakBlockAt(target) {
+  const removedType = currentWorldData.removeBlock(target.bx, target.by, target.bz);
+  if (!removedType) return;
+
+  renderer.shadowMap.needsUpdate = true;
+  if (gameMode === 'survival') {
+    itemDrops.spawnDrop(
+      removedType,
+      target.bx,
+      target.by,
+      target.bz,
+      currentWorldData.halfOffset
+    );
+  }
+}
+
+// Navegação entre Menu Inicial, Pausa e Configurações
+function setSettingsTab(tab) {
+  setTabGeneral.classList.toggle('active', tab === 'general');
+  setTabCamera.classList.toggle('active', tab === 'camera');
+  setTabVideo.classList.toggle('active', tab === 'video');
+
+  settingsPanelGeneral.style.display = tab === 'general' ? '' : 'none';
+  settingsPanelCamera.style.display = tab === 'camera' ? '' : 'none';
+  settingsPanelVideo.style.display = tab === 'video' ? '' : 'none';
+}
+
+function openSettings(from) {
+  settingsReturnTo = from;
+  mainMenuEl.classList.remove('open');
+  pauseMenuEl.classList.remove('open');
+  settingsModalEl.classList.add('open');
+}
+
+function enterWorld() {
+  inMainMenu = false;
+  mainMenuEl.classList.remove('open');
+  pauseMenuEl.classList.remove('open');
+  settingsModalEl.classList.remove('open');
+  touchControls.setInGameplay(true);
+  updateHudVisibility();
+  if (!touchControls.isEnabled()) {
+    player.lock();
+  }
+}
+
+mainPlayBtn.addEventListener('click', () => {
+  enterWorld();
+});
+
+mainNewWorldBtn.addEventListener('click', () => {
+  buildWorld();
+  enterWorld();
+});
+
+mainSettingsBtn.addEventListener('click', () => {
+  openSettings('main');
+});
+
+resumeBtn.addEventListener('click', () => enterWorld());
+openInvBtn.addEventListener('click', () => toggleInventory(true));
+closeInvBtn.addEventListener('click', () => toggleInventory(false));
+settingsBtn.addEventListener('click', () => openSettings('pause'));
+
+quitToMenuBtn.addEventListener('click', () => {
+  inMainMenu = true;
+  handleBreakEnd();
+  touchControls.setInGameplay(false);
+  pauseMenuEl.classList.remove('open');
+  settingsModalEl.classList.remove('open');
+  inventoryModalEl.classList.remove('open');
+  mainMenuEl.classList.add('open');
+  updateHudVisibility();
+});
+
+settingsBackBtn.addEventListener('click', () => {
+  settingsModalEl.classList.remove('open');
+  if (settingsReturnTo === 'main') {
+    mainMenuEl.classList.add('open');
+  } else {
+    pauseMenuEl.classList.add('open');
+  }
+});
+
+setTabGeneral.addEventListener('click', () => setSettingsTab('general'));
+setTabCamera.addEventListener('click', () => setSettingsTab('camera'));
+setTabVideo.addEventListener('click', () => setSettingsTab('video'));
+
+const TIME_MODES = [
+  { id: 'auto', label: 'Ciclo Auto' },
+  { id: 'day', label: 'Dia' },
+  { id: 'night', label: 'Noite' },
+];
+
+function setTimeMode(mode) {
+  timeMode = mode;
+  const entry = TIME_MODES.find((t) => t.id === mode) ?? TIME_MODES[0];
+  timeValueLabel.textContent = entry.label;
+  dayNightCycle.setCycleMode(mode);
+  dayNightCycle.update(0, camera, player.position);
+  renderer.shadowMap.needsUpdate = true;
+}
+
+function setCloudsEnabled(enabled) {
+  cloudsEnabled = enabled;
+  cloudsValueLabel.textContent = enabled ? 'Ligadas' : 'Desligadas';
+  betterClouds.setEnabled(enabled);
+}
+
+function setFogEnabled(enabled) {
+  fogEnabled = enabled;
+  fogValueLabel.textContent = enabled ? 'Ligada' : 'Desligada';
+  enhancedFog.setEnabled(enabled);
+}
+
+function cycleList(list, currentId, dir) {
+  const idx = list.indexOf(currentId);
+  return list[(idx + dir + list.length) % list.length];
+}
+
+modePrevBtn.addEventListener('click', () => {
+  setGameMode(cycleList(GAME_MODES.map((m) => m.id), gameMode, -1));
+});
+modeNextBtn.addEventListener('click', () => {
+  setGameMode(cycleList(GAME_MODES.map((m) => m.id), gameMode, 1));
+});
+
+timePrevBtn.addEventListener('click', () => {
+  setTimeMode(cycleList(TIME_MODES.map((t) => t.id), timeMode, -1));
+});
+timeNextBtn.addEventListener('click', () => {
+  setTimeMode(cycleList(TIME_MODES.map((t) => t.id), timeMode, 1));
+});
+
+lightPrevBtn.addEventListener('click', () => {
+  setLightingQuality(cycleList(LIGHTING_ORDER, lightingQuality, -1));
+});
+lightNextBtn.addEventListener('click', () => {
+  setLightingQuality(cycleList(LIGHTING_ORDER, lightingQuality, 1));
+});
+
+cloudsPrevBtn.addEventListener('click', () => setCloudsEnabled(!cloudsEnabled));
+cloudsNextBtn.addEventListener('click', () => setCloudsEnabled(!cloudsEnabled));
+fogPrevBtn.addEventListener('click', () => setFogEnabled(!fogEnabled));
+fogNextBtn.addEventListener('click', () => setFogEnabled(!fogEnabled));
+
+viewpointSlider.addEventListener('input', () => {
+  const val = parseFloat(viewpointSlider.value);
+  player.setCameraOffset(val);
+  if (Math.abs(val) < 0.05) {
+    viewpointValueEl.textContent = '1ª Pessoa';
+  } else if (val < 0) {
+    viewpointValueEl.textContent = `${val.toFixed(1)}`;
+  } else {
+    viewpointValueEl.textContent = `+${val.toFixed(1)}`;
+  }
+});
+
+viewDistanceSlider.addEventListener('input', () => {
+  viewDistanceBlocks = Number(viewDistanceSlider.value);
+  viewDistanceValueEl.textContent = `${viewDistanceBlocks}`;
+  camera.far = Math.max(250 * blockSize, (viewDistanceBlocks + 40) * blockSize);
+  camera.updateProjectionMatrix();
+  if (currentWorldData) {
+    currentWorldData.setViewDistance(viewDistanceBlocks);
+  }
+});
+
+// Interação com blocos (quebrar e colocar)
+renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
+
+renderer.domElement.addEventListener('mousedown', (event) => {
+  if (touchControls.isEnabled()) return;
+  if (!player.controls.isLocked) {
+    if (
+      !inMainMenu &&
+      !isInventoryOpen &&
+      !pauseMenuEl.classList.contains('open') &&
+      !settingsModalEl.classList.contains('open')
+    ) {
+      player.lock();
+    }
+    return;
+  }
+
+  if (gameMode === 'spectator') return;
+
+  if (event.button === 0) {
+    handleBreakStart();
+  } else if (event.button === 2) {
+    handlePlaceBlock();
+  }
+});
+
+window.addEventListener('mouseup', (event) => {
+  if (event.button === 0) {
+    handleBreakEnd();
+  }
+});
+
+window.addEventListener('wheel', (event) => {
+  if (!player.controls.isLocked) return;
+  inventory.stepSelectedSlot(event.deltaY > 0 ? 1 : -1);
+});
+
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'KeyE') {
+    toggleInventory();
+    return;
+  }
+
+  if (event.code.startsWith('Digit')) {
+    const num = Number(event.code.replace('Digit', ''));
+    if (num >= 1 && num <= 9) {
+      inventory.setSelectedSlot(num - 1);
+    }
+  }
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  postProcessing.resize(window.innerWidth, window.innerHeight);
+});
+
+const clock = new THREE.Clock();
+let waterTickTimer = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = clock.getDelta();
+  const elapsed = clock.elapsedTime;
+  player.update(delta);
+  dayNightCycle.update(delta, camera, player.position);
+
+  if (registry.water?.uniforms) {
+    registry.water.uniforms.uTime.value = elapsed;
+    registry.water.uniforms.uLightDir.value.copy(dayNightCycle.getActiveLightDir());
+    registry.water.uniforms.uLightColor.value.copy(dayNightCycle.getActiveLightColor());
+  }
+
+  betterClouds.update(
+    delta,
+    camera.position,
+    dayNightCycle.getDayFactor(),
+    dayNightCycle.getTwilightMix()
+  );
+  enhancedFog.update(delta, {
+    playerPos: player.position,
+    viewDistance: viewDistanceBlocks,
+    dayFactor: dayNightCycle.getDayFactor(),
+    worldData: currentWorldData,
+  });
+
+  if (isInventoryOpen && activeInventoryTab === 'player') {
+    playerPreview.render(delta);
+  }
+
+  if (currentWorldData) {
+    waterTickTimer += delta;
+    if (waterTickTimer >= 0.16) {
+      waterTickTimer = 0;
+      currentWorldData.stepWaterFlow(24);
+    }
+
+    const chunksChanged = currentWorldData.updateChunks(player.position.x, player.position.z);
+    if (chunksChanged) {
+      updateShadowFocus();
+    }
+
+    if (isPlayingActive() && gameMode !== 'spectator') {
+      player.getEyePosition(eyeOrigin);
+      camera.getWorldDirection(rayDir);
+      targetBlock = currentWorldData.raycastBlock(eyeOrigin, rayDir, 5 * blockSize);
+      if (targetBlock) {
+        highlightBox.position.set(
+          targetBlock.bx * blockSize - currentWorldData.halfOffset,
+          (targetBlock.by + 0.5) * blockSize,
+          targetBlock.bz * blockSize - currentWorldData.halfOffset
+        );
+        highlightBox.visible = true;
+      } else {
+        highlightBox.visible = false;
+      }
+    } else {
+      targetBlock = null;
+      highlightBox.visible = false;
+    }
+
+    // Progresso de quebra no modo Sobrevivência
+    if (isMining && gameMode === 'survival' && isPlayingActive() && targetBlock) {
+      const key = `${targetBlock.bx},${targetBlock.by},${targetBlock.bz}`;
+      if (key !== miningTargetKey) {
+        miningTargetKey = key;
+        miningProgress = 0;
+      }
+
+      const blockType = currentWorldData.getBlockType(
+        targetBlock.bx,
+        targetBlock.by,
+        targetBlock.bz
+      );
+      const breakDuration = BREAK_TIMES[blockType] ?? 1.2;
+      miningProgress += delta / breakDuration;
+
+      swingCooldown -= delta;
+      if (swingCooldown <= 0) {
+        player.triggerSwing();
+        swingCooldown = 0.24;
+      }
+
+      if (miningProgress >= 1) {
+        breakBlockAt(targetBlock);
+        miningProgress = 0;
+        miningTargetKey = null;
+        destroyOverlay.hide();
+      } else {
+        destroyOverlay.update(targetBlock, currentWorldData.halfOffset, miningProgress);
+      }
+    } else {
+      miningProgress = 0;
+      miningTargetKey = null;
+      destroyOverlay.hide();
+    }
+
+    itemDrops.update(delta, player.position, currentWorldData, (itemId, amount) => {
+      return inventory.addItem(itemId, amount);
+    });
+    leafParticles.update(delta, player.position, currentWorldData);
+  }
+
+  postProcessing.render();
+}
+
+animate();
