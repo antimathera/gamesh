@@ -442,10 +442,10 @@ export function createPlayerController(
       if (canInput && wantsJump) {
         const torsoAtSurface = !isWaterAtWorldY(position.y + 0.95 * blockSize);
         if (torsoAtSurface) {
-          // Impulso forte na superfície para sair da água para a margem facilmente
-          velocity.y = Math.max(velocity.y, JUMP_SPEED * 0.92 * blockSize);
+          // Mantém o jogador flutuando suavemente na superfície sem quicar alto sobre a água
+          velocity.y = Math.min(Math.max(velocity.y, 1.4 * blockSize), 3.2 * blockSize);
         } else {
-          velocity.y = Math.min(velocity.y + 24 * blockSize * dt, 6.5 * blockSize);
+          velocity.y = Math.min(velocity.y + 22 * blockSize * dt, 5.5 * blockSize);
         }
       }
       onGround = false;

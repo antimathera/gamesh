@@ -6,6 +6,35 @@
     <title>Antimathera</title>
     <link rel="icon" type="image/png" href="./UI/antimathera.png" />
     <style>
+      @font-face {
+        font-family: 'RodfatTwo';
+        src: url('./fonts/Rodfat two-Demo.ttf') format('truetype');
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'NunitoSans';
+        src: url('./fonts/NunitoSans-Light.ttf') format('truetype');
+        font-weight: 300;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'NunitoSans';
+        src: url('./fonts/NunitoSans-SemiBold.ttf') format('truetype');
+        font-weight: 600;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'NunitoSans';
+        src: url('./fonts/NunitoSans-Bold.ttf') format('truetype');
+        font-weight: 700;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'NunitoSans';
+        src: url('./fonts/NunitoSans-Black.ttf') format('truetype');
+        font-weight: 900;
+        font-display: swap;
+      }
       :root {
         --ui-scale: 0.82;
       }
@@ -17,7 +46,11 @@
         height: 100%;
         overflow: hidden;
         background: #0a0a0b;
-        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        font-family: 'NunitoSans', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      }
+      button,
+      input {
+        font-family: 'NunitoSans', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       }
       canvas {
         display: block;
@@ -298,15 +331,37 @@
         align-items: center;
         gap: 8px;
       }
-      #world-map-canvas {
+      .map-canvas-wrap {
+        position: relative;
         width: 100%;
         max-width: 460px;
+      }
+      #world-map-canvas {
+        width: 100%;
         height: auto;
+        display: block;
         border: 1px solid #5e1508;
         background: #070709;
         cursor: grab;
         touch-action: none;
       }
+      .map-compass-label {
+        position: absolute;
+        padding: 2px 6px;
+        background: rgba(10, 10, 11, 0.84);
+        border: 1px solid rgba(94, 21, 8, 0.85);
+        color: #f8d838;
+        font-family: 'RodfatTwo', 'NunitoSans', sans-serif;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        pointer-events: none;
+      }
+      .map-compass-n { top: 6px; left: 50%; transform: translateX(-50%); }
+      .map-compass-s { bottom: 6px; left: 50%; transform: translateX(-50%); }
+      .map-compass-w { left: 6px; top: 50%; transform: translateY(-50%); }
+      .map-compass-e { right: 6px; top: 50%; transform: translateY(-50%); }
       .map-toolbar {
         display: flex;
         gap: 8px;
@@ -347,6 +402,7 @@
         border: 0;
         background: transparent;
         color: #f29e12;
+        font-family: 'RodfatTwo', 'NunitoSans', sans-serif;
         font-size: 14px;
         font-weight: 800;
         letter-spacing: 1.1px;
@@ -484,6 +540,7 @@
       }
       .panel-title {
         margin: 0 0 10px;
+        font-family: 'RodfatTwo', 'NunitoSans', sans-serif;
         font-size: 18px;
         font-weight: 800;
         letter-spacing: 1.8px;
@@ -505,6 +562,7 @@
         border-bottom: 2px solid transparent;
         background: transparent;
         color: #b5360b;
+        font-family: 'RodfatTwo', 'NunitoSans', sans-serif;
         font-size: 12px;
         font-weight: 700;
         letter-spacing: 0.9px;
@@ -528,6 +586,7 @@
       }
       .setting-section-label {
         margin: 8px 0 3px;
+        font-family: 'RodfatTwo', 'NunitoSans', sans-serif;
         font-size: 10px;
         font-weight: 800;
         letter-spacing: 1.2px;
@@ -705,6 +764,7 @@
         padding: 8px;
       }
       .inv-subpanel-title {
+        font-family: 'RodfatTwo', 'NunitoSans', sans-serif;
         font-size: 10px;
         font-weight: 800;
         letter-spacing: 1px;
@@ -1078,22 +1138,101 @@
           height: 34px;
           font-size: 13px;
         }
-        #inventory-grid,
-        #creative-catalog {
-          grid-template-columns: repeat(5, 34px);
+        .inv-card {
+          width: min(520px, 96vw);
+          padding: 8px 10px 10px;
         }
         .inv-layout-grid {
-          grid-template-columns: 1fr;
+          grid-template-columns: 148px 1fr;
+          gap: 8px;
+        }
+        .inv-left-col,
+        .inv-subpanel {
+          padding: 5px;
+        }
+        .armor-slot {
+          width: 26px !important;
+          height: 26px !important;
+        }
+        .armor-placeholder {
+          font-size: 11px;
+        }
+        #player-preview-canvas {
+          width: 98px;
+          height: 118px;
+        }
+        .inv-stats-box {
+          margin-top: 5px;
+          padding-top: 4px;
+          gap: 2px 4px;
+        }
+        .inv-stat-item {
+          font-size: 9px;
+        }
+        .inv-stat-item strong {
+          font-size: 10px;
+        }
+        .inv-right-col {
+          gap: 6px;
         }
         .crafting-split {
-          grid-template-columns: 1fr;
+          grid-template-columns: 1fr 132px;
+          gap: 5px;
         }
         #crafting-list {
-          grid-template-columns: repeat(6, 36px);
-          max-height: 90px;
+          grid-template-columns: repeat(4, 28px);
+          max-height: 92px;
+        }
+        .craft-recipe-slot {
+          width: 28px !important;
+          height: 28px !important;
+        }
+        .craft-recipe-slot img {
+          width: 17px !important;
+          height: 17px !important;
+        }
+        #crafting-detail {
+          padding: 4px 5px;
+          min-height: 92px;
+          gap: 4px;
+        }
+        .craft-detail-title {
+          font-size: 9px;
+        }
+        .craft-output-preview {
+          width: 30px;
+          height: 30px;
+        }
+        .craft-output-preview img {
+          width: 20px;
+          height: 20px;
+        }
+        .craft-btn {
+          padding: 3px 5px;
+          font-size: 9px;
+        }
+        #inventory-grid {
+          grid-template-columns: repeat(10, 26px);
+          gap: 2px;
+        }
+        #inventory-grid .inv-slot {
+          width: 26px;
+          height: 26px;
+        }
+        #inventory-grid .inv-slot img {
+          width: 16px;
+          height: 16px;
+        }
+        #inventory-grid .slot-count {
+          font-size: 8px;
+          bottom: 1px;
+          right: 3px;
+        }
+        #creative-catalog {
+          grid-template-columns: repeat(8, 30px);
         }
         .creative-source {
-          height: 34px;
+          height: 30px;
         }
         .stat-bar {
           width: 140px;
@@ -1147,7 +1286,6 @@
       </div>
     </div>
     <div id="touch-top-right" class="touch-top-right">
-      <button id="touch-map-btn" class="touch-top-btn" type="button" title="Mapa (M)">M</button>
       <button id="touch-pause-btn" class="touch-top-btn" type="button" title="Pausa (ESC)">II</button>
     </div>
 
@@ -1193,7 +1331,7 @@
             Voltar ao Jogo
           </button>
           <div class="clean-menu-divider"></div>
-          <button id="open-inv-btn" class="clean-menu-btn" type="button">Inventário</button>
+          <button id="open-map-btn" class="clean-menu-btn" type="button">Mapa</button>
           <button id="settings-btn" class="clean-menu-btn" type="button">Configurações</button>
           <div class="clean-menu-divider"></div>
           <button id="quit-to-menu-btn" class="clean-menu-btn" type="button">
@@ -1237,6 +1375,14 @@
               <button id="autojump-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
               <span id="autojump-value-label" class="cycle-value">Ligado</span>
               <button id="autojump-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label">Controles na Tela</span>
+            <div class="setting-bar-control">
+              <button id="touch-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="touch-value-label" class="cycle-value">Auto</span>
+              <button id="touch-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
         </div>
@@ -1317,14 +1463,6 @@
               <button id="uiscale-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
-          <div class="setting-bar-row">
-            <span class="setting-bar-label">Controles na Tela</span>
-            <div class="setting-bar-control">
-              <button id="touch-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
-              <span id="touch-value-label" class="cycle-value">Auto</span>
-              <button id="touch-next-btn" class="cycle-arrow-btn" type="button">▶</button>
-            </div>
-          </div>
         </div>
 
         <div class="panel-footer">
@@ -1394,7 +1532,13 @@
       <div class="map-panel">
         <button id="close-map-btn" class="close-x-btn" type="button" aria-label="Fechar">✕</button>
         <h2 class="panel-title">Mapa</h2>
-        <canvas id="world-map-canvas" width="460" height="320"></canvas>
+        <div class="map-canvas-wrap">
+          <canvas id="world-map-canvas" width="460" height="320"></canvas>
+          <span class="map-compass-label map-compass-n">Norte</span>
+          <span class="map-compass-label map-compass-s">Sul</span>
+          <span class="map-compass-label map-compass-w">Oeste</span>
+          <span class="map-compass-label map-compass-e">Este</span>
+        </div>
         <div class="map-toolbar">
           <button id="map-zoom-out-btn" class="craft-btn" type="button">−</button>
           <button id="map-center-btn" class="craft-btn primary" type="button">Centralizar</button>

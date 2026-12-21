@@ -164,7 +164,7 @@ const worldsBackBtn = document.getElementById('worlds-back-btn');
 
 const pauseMenuEl = document.getElementById('pause-menu');
 const resumeBtn = document.getElementById('resume-btn');
-const openInvBtn = document.getElementById('open-inv-btn');
+const openMapBtn = document.getElementById('open-map-btn');
 const settingsBtn = document.getElementById('settings-btn');
 const quitToMenuBtn = document.getElementById('quit-to-menu-btn');
 
@@ -826,7 +826,6 @@ const touchControls = createTouchControls({
   onBreakEnd: handleBreakEnd,
   onPlace: handlePlaceBlock,
   onToggleInventory: () => toggleInventory(),
-  onOpenMap: () => toggleMap(),
   onOpenPause: () => {
     handleBreakEnd();
     pauseMenuEl.classList.add('open');
@@ -1012,7 +1011,7 @@ mainSettingsBtn.addEventListener('click', () => {
 });
 
 resumeBtn.addEventListener('click', () => enterWorld());
-openInvBtn.addEventListener('click', () => toggleInventory(true));
+openMapBtn.addEventListener('click', () => toggleMap(true));
 closeInvBtn.addEventListener('click', () => toggleInventory(false));
 settingsBtn.addEventListener('click', () => openSettings('pause'));
 

@@ -13,7 +13,6 @@ export function createTouchControls({
   onBreakEnd,
   onPlace,
   onToggleInventory,
-  onOpenMap,
   onOpenPause,
 }) {
   const hasTouch = 'ontouchstart' in window || (navigator.maxTouchPoints ?? 0) > 0;
@@ -34,7 +33,6 @@ export function createTouchControls({
   const flyDownBtn = document.getElementById('touch-fly-down');
   const invBtn = document.getElementById('touch-inv-btn');
   const topRightEl = document.getElementById('touch-top-right');
-  const mapBtn = document.getElementById('touch-map-btn');
   const pauseBtn = document.getElementById('touch-pause-btn');
 
   let flyButtonsActive = false;
@@ -317,20 +315,6 @@ export function createTouchControls({
     { passive: false }
   );
 
-  mapBtn?.addEventListener(
-    'touchstart',
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      onOpenMap?.();
-    },
-    { passive: false }
-  );
-  mapBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    onOpenMap?.();
-  });
-
   pauseBtn.addEventListener(
     'touchstart',
     (e) => {
@@ -340,20 +324,6 @@ export function createTouchControls({
     },
     { passive: false }
   );
-  mapBtn?.addEventListener(
-    'touchstart',
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      onOpenMap?.();
-    },
-    { passive: false }
-  );
-  mapBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    onOpenMap?.();
-  });
-
   pauseBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     onOpenPause?.();
