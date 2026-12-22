@@ -196,17 +196,30 @@ function parseMcstructure(arrayBuffer) {
   const anchorZ = baseCount > 0 ? Math.round(sumZ / baseCount) : Math.floor(sz / 2);
 
   const blocks = [];
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  let maxY = 0;
   for (const b of rawBlocks) {
     if (b.y < minLogY) continue;
-    blocks.push({
-      dx: b.x - anchorX,
-      dy: b.y - minLogY + 1,
-      dz: b.z - anchorZ,
-      type: b.type,
-    });
+    const dx = b.x - anchorX;
+    const dy = b.y - minLogY + 1;
+    const dz = b.z - anchorZ;
+    if (dx < minX) minX = dx;
+    if (dx > maxX) maxX = dx;
+    if (dz < minZ) minZ = dz;
+    if (dz > maxZ) maxZ = dz;
+    if (dy > maxY) maxY = dy;
+    blocks.push({ dx, dy, dz, type: b.type });
   }
 
-  return { blocks };
+  return {
+    blocks,
+    width: maxX - minX + 1,
+    depth: maxZ - minZ + 1,
+    height: maxY,
+  };
 }
 
 const loadedTreeLibrary = {
@@ -240,7 +253,14 @@ export async function loadTreeStructures() {
           }
         })
       );
-      loadedTreeLibrary[group] = parsed.filter(Boolean);
+      const allValid = parsed.filter(Boolean);
+      const compact = allValid.filter(
+        (t) => t.blocks.length <= 420 && t.height <= 15 && Math.max(t.width, t.depth) <= 13
+      );
+      loadedTreeLibrary[group] =
+        compact.length > 0
+          ? compact
+          : allValid.sort((a, b) => a.blocks.length - b.blocks.length).slice(0, 3);
     })
   ).then(() => loadedTreeLibrary);
 

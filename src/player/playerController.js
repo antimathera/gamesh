@@ -38,6 +38,7 @@ export function createPlayerController(
   let isThirdPerson = false;
   let fallPeakY = null;
   let autoJump = true;
+  let travelMultiplier = 1;
   let useStamina = true;
   let stamina = 100;
   let staminaExhausted = false;
@@ -414,12 +415,13 @@ export function createPlayerController(
     }
 
     let speed;
+    const activeMult = canFly ? travelMultiplier : 1;
     if (isFlying) {
-      speed = (wantsSprint ? FLY_SPRINT_SPEED : FLY_SPEED) * blockSize;
+      speed = (wantsSprint ? FLY_SPRINT_SPEED : FLY_SPEED) * activeMult * blockSize;
     } else if (inWater) {
-      speed = (isSprinting ? SWIM_SPRINT_SPEED : SWIM_SPEED) * blockSize;
+      speed = (isSprinting ? SWIM_SPRINT_SPEED : SWIM_SPEED) * activeMult * blockSize;
     } else {
-      speed = (isSprinting ? SPRINT_SPEED : WALK_SPEED) * blockSize;
+      speed = (isSprinting ? SPRINT_SPEED : WALK_SPEED) * activeMult * blockSize;
     }
 
     velocity.x = moveDir.x * speed;
@@ -428,9 +430,9 @@ export function createPlayerController(
     if (isFlying) {
       fallPeakY = null;
       if (canInput && wantsJump && !wantsDescend) {
-        velocity.y = FLY_VERTICAL_SPEED * blockSize;
+        velocity.y = FLY_VERTICAL_SPEED * activeMult * blockSize;
       } else if (canInput && wantsDescend && !wantsJump) {
-        velocity.y = -FLY_VERTICAL_SPEED * blockSize;
+        velocity.y = -FLY_VERTICAL_SPEED * activeMult * blockSize;
       } else {
         velocity.y = 0;
       }
@@ -612,6 +614,9 @@ export function createPlayerController(
     setSpectatorMode,
     setAutoJump: (val) => {
       autoJump = Boolean(val);
+    },
+    setTravelMultiplier: (mult) => {
+      travelMultiplier = Math.max(1, Number(mult) || 1);
     },
     setTouchActive: (val) => {
       isTouchActive = Boolean(val);

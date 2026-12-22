@@ -1215,6 +1215,105 @@ export function generateProceduralWorld(
     return removedType;
   }
 
+  function fellTreeAt(bx, by, bz) {
+    const isTrunk = (type) => Boolean(type && type.startsWith('wood_trunk'));
+    const isLeaf = (type) => Boolean(type && registry[type]?.isLeaves);
+
+    const trunkQueue = [];
+    const visitedTrunks = new Set();
+    const trunkBlocks = [];
+    const dirtyChunks = new Set();
+
+    const seedNeighbors = [
+      [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
+      [1, 1, 0], [-1, 1, 0], [0, 1, 1], [0, 1, -1],
+      [1, -1, 0], [-1, -1, 0], [0, -1, 1], [0, -1, -1],
+      [1, 0, 1], [1, 0, -1], [-1, 0, 1], [-1, 0, -1],
+    ];
+
+    for (const [dx, dy, dz] of seedNeighbors) {
+      const nx = bx + dx;
+      const ny = by + dy;
+      const nz = bz + dz;
+      const t = getBlockType(nx, ny, nz);
+      if (isTrunk(t)) {
+        const k = keyOf(nx, ny, nz);
+        if (!visitedTrunks.has(k)) {
+          visitedTrunks.add(k);
+          trunkQueue.push([nx, ny, nz, t]);
+        }
+      }
+    }
+
+    while (trunkQueue.length > 0 && trunkBlocks.length < 180) {
+      const [tx, ty, tz, tType] = trunkQueue.shift();
+      trunkBlocks.push({ bx: tx, by: ty, bz: tz, type: tType });
+
+      for (const [dx, dy, dz] of seedNeighbors) {
+        const nx = tx + dx;
+        const ny = ty + dy;
+        const nz = tz + dz;
+        if (!isInBounds(nx, nz) || ny < 0 || ny > worldMaxY) continue;
+        const k = keyOf(nx, ny, nz);
+        if (visitedTrunks.has(k)) continue;
+        const nt = getBlockType(nx, ny, nz);
+        if (isTrunk(nt)) {
+          visitedTrunks.add(k);
+          trunkQueue.push([nx, ny, nz, nt]);
+        }
+      }
+    }
+
+    const leafSet = new Set();
+    const leafCoords = [];
+    const originList = [{ bx, by, bz }, ...trunkBlocks];
+    for (const tb of originList) {
+      for (let dx = -3; dx <= 3; dx++) {
+        for (let dy = -2; dy <= 3; dy++) {
+          for (let dz = -3; dz <= 3; dz++) {
+            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 4) continue;
+            const nx = tb.bx + dx;
+            const ny = tb.by + dy;
+            const nz = tb.bz + dz;
+            if (!isInBounds(nx, nz) || ny < 0 || ny > worldMaxY) continue;
+            const k = keyOf(nx, ny, nz);
+            if (leafSet.has(k)) continue;
+            const lt = getBlockType(nx, ny, nz);
+            if (isLeaf(lt)) {
+              leafSet.add(k);
+              leafCoords.push([nx, ny, nz]);
+            }
+          }
+        }
+      }
+    }
+
+    const clearVoxel = (vx, vy, vz) => {
+      const cx = Math.floor(vx / CHUNK_SIZE);
+      const cz = Math.floor(vz / CHUNK_SIZE);
+      const chunk = chunks.get(chunkKey(cx, cz));
+      if (!chunk) return;
+      const lx = vx - chunk.startX;
+      const lz = vz - chunk.startZ;
+      chunk.grid[localIndex(lx, vy, lz)] = 0;
+      recordModification(vx, vy, vz, null);
+      dirtyChunks.add(chunk);
+    };
+
+    for (const tb of trunkBlocks) {
+      clearVoxel(tb.bx, tb.by, tb.bz);
+    }
+    for (const [lx, ly, lz] of leafCoords) {
+      clearVoxel(lx, ly, lz);
+    }
+
+    for (const chunk of dirtyChunks) {
+      buildChunkMeshes(chunk);
+    }
+
+    return trunkBlocks;
+  }
+
   function placeBlock(bx, by, bz, type, axis = 'y') {
     if (!isInBounds(bx, bz) || by < 0 || by > worldMaxY) return false;
     const orientedType =
@@ -1323,6 +1422,7 @@ export function generateProceduralWorld(
       getBiomeAt: (bx, bz) => sampleBiomeAt(bx, bz, seed, size),
       getColumnSurfaceY: (bx, bz) => (getColumnHeight(bx, bz) + 1) * blockSize,
       removeBlock,
+      fellTreeAt,
       placeBlock,
       exportModifications: () => Object.fromEntries(modifications),
       getExploredChunks: () => Array.from(exploredChunks),

@@ -366,6 +366,62 @@
         display: flex;
         gap: 8px;
       }
+      #coords-hud {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        padding: 4px 9px;
+        background: rgba(10, 10, 11, 0.78);
+        border: 1px solid #5e1508;
+        color: #f8d838;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        pointer-events: none;
+        user-select: none;
+        z-index: 20;
+        display: none;
+      }
+      #map-coords-label {
+        font-size: 11px;
+        font-weight: 700;
+        color: #f29e12;
+      }
+      #chat-bar {
+        position: fixed;
+        left: 14px;
+        bottom: 84px;
+        width: min(380px, 90vw);
+        display: none;
+        flex-direction: column;
+        gap: 4px;
+        z-index: 45;
+      }
+      #chat-bar.open {
+        display: flex;
+      }
+      #chat-feedback {
+        padding: 4px 8px;
+        background: rgba(10, 10, 11, 0.85);
+        border: 1px solid #5e1508;
+        color: #f8d838;
+        font-size: 11px;
+        display: none;
+      }
+      #chat-input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        background: rgba(10, 10, 11, 0.92);
+        border: 1px solid #f29e12;
+        color: #ffffff;
+        font-size: 13px;
+        outline: none;
+      }
+      .setting-bar-row.disabled {
+        opacity: 0.45;
+        pointer-events: none;
+      }
 
       /* Menu Inicial & Menu de Pausa (tipografia limpa vertical) */
       .clean-menu-panel {
@@ -1250,6 +1306,11 @@
   <body>
     <div id="underwater-overlay"></div>
     <div id="crosshair"></div>
+    <div id="coords-hud">X: 0  Y: 0  Z: 0</div>
+    <div id="chat-bar">
+      <div id="chat-feedback"></div>
+      <input id="chat-input" type="text" maxlength="80" placeholder="Type command (e.g. /tp 1500 80 1500)..." />
+    </div>
     <div id="survival-bars" style="display: none">
       <div class="stat-bar" aria-label="Vida">
         <img src="./UI/life_zero.png" alt="" />
@@ -1391,6 +1452,22 @@
               <button id="touch-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
               <span id="touch-value-label" class="cycle-value">Auto</span>
               <button id="touch-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+          <div class="setting-bar-row">
+            <span class="setting-bar-label" data-i18n="lbl_coords">Show Coordinates</span>
+            <div class="setting-bar-control">
+              <button id="coords-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="coords-value-label" class="cycle-value">On</span>
+              <button id="coords-next-btn" class="cycle-arrow-btn" type="button">▶</button>
+            </div>
+          </div>
+          <div id="travel-vel-row" class="setting-bar-row disabled">
+            <span class="setting-bar-label" data-i18n="lbl_travel_vel">Travel Velocity</span>
+            <div class="setting-bar-control">
+              <button id="vel-prev-btn" class="cycle-arrow-btn" type="button">◀</button>
+              <span id="vel-value-label" class="cycle-value">Normal</span>
+              <button id="vel-next-btn" class="cycle-arrow-btn" type="button">▶</button>
             </div>
           </div>
         </div>
@@ -1547,6 +1624,7 @@
           <span class="map-compass-label map-compass-w" data-i18n="compass_w">West</span>
           <span class="map-compass-label map-compass-e" data-i18n="compass_e">East</span>
         </div>
+        <div id="map-coords-label">X: 0  Y: 0  Z: 0</div>
         <div class="map-toolbar">
           <button id="map-zoom-out-btn" class="craft-btn" type="button">−</button>
           <button id="map-center-btn" class="craft-btn primary" type="button" data-i18n="map_center">Center</button>

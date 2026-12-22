@@ -30,7 +30,7 @@ import {
 
 const WORLD_SIZE = 3000;
 const MIN_HEIGHT = 50;
-const MAX_HEIGHT = 86;
+const MAX_HEIGHT = 116;
 const WATER_LEVEL = 54;
 const MAX_HEARTS = 7;
 let viewDistanceBlocks = 100;
@@ -204,6 +204,18 @@ const touchPrevBtn = document.getElementById('touch-prev-btn');
 const touchNextBtn = document.getElementById('touch-next-btn');
 const touchValueLabel = document.getElementById('touch-value-label');
 const touchControlsEl = document.getElementById('touch-controls');
+const coordsPrevBtn = document.getElementById('coords-prev-btn');
+const coordsNextBtn = document.getElementById('coords-next-btn');
+const coordsValueLabel = document.getElementById('coords-value-label');
+const travelVelRowEl = document.getElementById('travel-vel-row');
+const velPrevBtn = document.getElementById('vel-prev-btn');
+const velNextBtn = document.getElementById('vel-next-btn');
+const velValueLabel = document.getElementById('vel-value-label');
+const coordsHudEl = document.getElementById('coords-hud');
+const mapCoordsLabelEl = document.getElementById('map-coords-label');
+const chatBarEl = document.getElementById('chat-bar');
+const chatFeedbackEl = document.getElementById('chat-feedback');
+const chatInputEl = document.getElementById('chat-input');
 const autojumpPrevBtn = document.getElementById('autojump-prev-btn');
 const autojumpNextBtn = document.getElementById('autojump-next-btn');
 const autojumpValueLabel = document.getElementById('autojump-value-label');
@@ -267,6 +279,8 @@ let staminaValue = 100;
 let lightingQuality = 'medium'; // 'low' | 'medium' | 'high'
 let autoJumpEnabled = true;
 let uiScaleSetting = 'small'; // 'small' | 'medium' | 'large'
+let showCoordinates = true;
+let travelVelocitySetting = 'normal'; // 'normal' | 'fast' | 'very_fast'
 let activeWorldRecord = null;
 
 function renderSurvivalBars() {
@@ -288,6 +302,7 @@ function isPlayingActive() {
   return (
     !inMainMenu &&
     !isInventoryOpen &&
+    !chatBarEl.classList.contains('open') &&
     !mapModalEl.classList.contains('open') &&
     !pauseMenuEl.classList.contains('open') &&
     !settingsModalEl.classList.contains('open') &&
@@ -371,6 +386,7 @@ const player = createPlayerController(camera, renderer.domElement, scene, player
       destroyOverlay.hide();
       if (
         !isInventoryOpen &&
+        !chatBarEl.classList.contains('open') &&
         !mapModalEl.classList.contains('open') &&
         !inMainMenu &&
         !settingsModalEl.classList.contains('open') &&
@@ -497,6 +513,9 @@ function setGameMode(nextMode) {
   inventory.setGameMode(nextMode);
   if (nextMode !== 'creative' && activeInventoryTab === 'creative') {
     setInventoryTab('inv');
+  }
+  if (typeof syncTravelVelocityUI === 'function') {
+    syncTravelVelocityUI();
   }
   updateHudVisibility();
 }
@@ -896,9 +915,12 @@ function applyTranslations() {
   uiscaleValueLabel.textContent = t(scaleEntry.key);
 
   autojumpValueLabel.textContent = autoJumpEnabled ? t('on') : t('off');
+  coordsValueLabel.textContent = showCoordinates ? t('on') : t('off');
+  syncTravelVelocityUI();
   cloudsValueLabel.textContent = cloudsEnabled ? t('on_fem') : t('off_fem');
   fogValueLabel.textContent = fogEnabled ? t('on_fem') : t('off_fem');
   windValueLabel.textContent = foliageWindEnabled ? t('on') : t('off');
+  chatInputEl.placeholder = t('chat_placeholder');
 
   const vpVal = parseFloat(viewpointSlider.value);
   if (Math.abs(vpVal) < 0.05) {
@@ -937,6 +959,16 @@ uiscaleNextBtn.addEventListener('click', () => {
   setUiScale(cycleList(UI_SCALES.map((s) => s.id), uiScaleSetting, 1));
 });
 
+coordsPrevBtn.addEventListener('click', () => setShowCoordinates(!showCoordinates));
+coordsNextBtn.addEventListener('click', () => setShowCoordinates(!showCoordinates));
+
+velPrevBtn.addEventListener('click', () => {
+  setTravelVelocity(cycleList(TRAVEL_VELOCITIES.map((v) => v.id), travelVelocitySetting, -1));
+});
+velNextBtn.addEventListener('click', () => {
+  setTravelVelocity(cycleList(TRAVEL_VELOCITIES.map((v) => v.id), travelVelocitySetting, 1));
+});
+
 const TIME_MODES = [
   { id: 'auto', key: 'time_auto' },
   { id: 'day', key: 'time_day' },
@@ -970,9 +1002,40 @@ function setFoliageWindEnabled(enabled) {
   foliageWindUniforms.uWindEnabled.value = enabled ? 1.0 : 0.0;
 }
 
+function setShowCoordinates(enabled) {
+  showCoordinates = Boolean(enabled);
+  coordsValueLabel.textContent = showCoordinates ? t('on') : t('off');
+  coordsHudEl.style.display = showCoordinates && !inMainMenu ? 'block' : 'none';
+  mapCoordsLabelEl.style.display = showCoordinates ? 'block' : 'none';
+}
+
+const TRAVEL_VELOCITIES = [
+  { id: 'normal', key: 'vel_normal', mult: 1 },
+  { id: 'fast', key: 'vel_fast', mult: 2 },
+  { id: 'very_fast', key: 'vel_very_fast', mult: 4 },
+];
+
+function syncTravelVelocityUI() {
+  const canUse = gameMode === 'creative' || gameMode === 'spectator';
+  travelVelRowEl.classList.toggle('disabled', !canUse);
+  const entry = canUse
+    ? TRAVEL_VELOCITIES.find((v) => v.id === travelVelocitySetting) ?? TRAVEL_VELOCITIES[0]
+    : TRAVEL_VELOCITIES[0];
+  velValueLabel.textContent = t(entry.key);
+  player.setTravelMultiplier(entry.mult);
+}
+
+function setTravelVelocity(velId) {
+  if (gameMode !== 'creative' && gameMode !== 'spectator') return;
+  travelVelocitySetting = velId;
+  syncTravelVelocityUI();
+}
+
 setTouchMode('auto');
 setAutoJumpEnabled(true);
 setUiScale('small');
+setShowCoordinates(true);
+syncTravelVelocityUI();
 
 setLang(getLang());
 applyTranslations();
@@ -1032,15 +1095,31 @@ function breakBlockAt(target) {
   const removedType = currentWorldData.removeBlock(target.bx, target.by, target.bz);
   if (!removedType) return;
 
+  let extraTrunks = [];
+  if (removedType.startsWith('wood_trunk')) {
+    extraTrunks = currentWorldData.fellTreeAt(target.bx, target.by, target.bz);
+  }
+
   renderer.shadowMap.needsUpdate = true;
   if (gameMode === 'survival') {
-    itemDrops.spawnDrop(
-      removedType,
-      target.bx,
-      target.by,
-      target.bz,
-      currentWorldData.halfOffset
-    );
+    if (!registry[removedType]?.isLeaves) {
+      itemDrops.spawnDrop(
+        removedType,
+        target.bx,
+        target.by,
+        target.bz,
+        currentWorldData.halfOffset
+      );
+    }
+    for (const tb of extraTrunks) {
+      itemDrops.spawnDrop(
+        tb.type,
+        tb.bx,
+        tb.by,
+        tb.bz,
+        currentWorldData.halfOffset
+      );
+    }
   }
 }
 
@@ -1225,7 +1304,105 @@ window.addEventListener('wheel', (event) => {
   inventory.stepSelectedSlot(event.deltaY > 0 ? 1 : -1);
 });
 
+function getPlayerBlockCoords() {
+  if (!currentWorldData) return { bx: 0, by: 0, bz: 0 };
+  const bs = currentWorldData.blockSize;
+  const ho = currentWorldData.halfOffset;
+  return {
+    bx: Math.floor((player.position.x + ho) / bs + 0.5),
+    by: Math.floor(player.position.y / bs),
+    bz: Math.floor((player.position.z + ho) / bs + 0.5),
+  };
+}
+
+let chatFeedbackTimer = null;
+function showChatFeedback(msg) {
+  chatFeedbackEl.textContent = msg;
+  chatFeedbackEl.style.display = 'block';
+  if (chatFeedbackTimer) clearTimeout(chatFeedbackTimer);
+  chatFeedbackTimer = setTimeout(() => {
+    chatFeedbackEl.style.display = 'none';
+  }, 3000);
+}
+
+function openChat() {
+  if (!isPlayingActive()) return;
+  handleBreakEnd();
+  touchControls.setInGameplay(false);
+  if (player.controls.isLocked) {
+    player.unlock();
+  }
+  chatBarEl.classList.add('open');
+  chatInputEl.value = '';
+  chatInputEl.focus();
+  updateCrosshair();
+}
+
+function closeChat(returnToGame = true) {
+  chatBarEl.classList.remove('open');
+  chatInputEl.blur();
+  if (returnToGame && !inMainMenu) {
+    enterWorld();
+  }
+}
+
+function parseCoordToken(token, currentVal) {
+  if (!token) return NaN;
+  if (token === '~') return currentVal;
+  if (token.startsWith('~')) {
+    const delta = Number(token.slice(1));
+    return Number.isFinite(delta) ? currentVal + delta : NaN;
+  }
+  return Number(token);
+}
+
+chatInputEl.addEventListener('keydown', (event) => {
+  event.stopPropagation();
+  if (event.key === 'Escape') {
+    closeChat(true);
+    return;
+  }
+  if (event.key === 'Enter') {
+    const raw = chatInputEl.value.trim();
+    if (raw.startsWith('/tp ')) {
+      const parts = raw.slice(4).trim().split(/\s+/);
+      const cur = getPlayerBlockCoords();
+      const tx = parseCoordToken(parts[0], cur.bx);
+      const ty = parseCoordToken(parts[1], cur.by);
+      const tz = parseCoordToken(parts[2], cur.bz);
+      if (
+        parts.length >= 3 &&
+        Number.isFinite(tx) &&
+        Number.isFinite(ty) &&
+        Number.isFinite(tz) &&
+        currentWorldData
+      ) {
+        const clampedX = Math.max(1, Math.min(currentWorldData.size - 2, Math.round(tx)));
+        const clampedY = Math.max(1, Math.min(200, Math.round(ty)));
+        const clampedZ = Math.max(1, Math.min(currentWorldData.size - 2, Math.round(tz)));
+        const wx = clampedX * currentWorldData.blockSize - currentWorldData.halfOffset;
+        const wy = clampedY * currentWorldData.blockSize;
+        const wz = clampedZ * currentWorldData.blockSize - currentWorldData.halfOffset;
+        player.setPosition(wx, wy, wz);
+        currentWorldData.updateChunks(wx, wz);
+        showChatFeedback(t('tp_success', { x: clampedX, y: clampedY, z: clampedZ }));
+        closeChat(true);
+      } else {
+        showChatFeedback(t('tp_invalid'));
+      }
+    } else if (raw.length > 0) {
+      showChatFeedback(t('tp_invalid'));
+    } else {
+      closeChat(true);
+    }
+  }
+});
+
 window.addEventListener('keydown', (event) => {
+  if (chatBarEl.classList.contains('open')) {
+    if (event.code === 'Escape') closeChat(true);
+    return;
+  }
   if (event.code === 'Escape') {
     if (confirmDeleteModalEl.classList.contains('open')) {
       confirmDeleteCancelBtn.click();
@@ -1260,6 +1437,14 @@ window.addEventListener('keydown', (event) => {
         pauseMenuEl.classList.add('open');
         updateCrosshair();
       }
+    }
+    return;
+  }
+
+  if (event.code === 'KeyT') {
+    if (isPlayingActive()) {
+      event.preventDefault();
+      openChat();
     }
     return;
   }
@@ -1334,6 +1519,15 @@ function animate() {
 
   if (isInventoryOpen && activeInventoryTab === 'inv') {
     playerPreview.render(delta);
+  }
+  if (showCoordinates && !inMainMenu && currentWorldData) {
+    const { bx, by, bz } = getPlayerBlockCoords();
+    const coordStr = `X: ${bx}  Y: ${by}  Z: ${bz}`;
+    coordsHudEl.textContent = coordStr;
+    coordsHudEl.style.display = 'block';
+    mapCoordsLabelEl.textContent = coordStr;
+  } else {
+    coordsHudEl.style.display = 'none';
   }
   if (mapModalEl.classList.contains('open')) {
     worldMap.render(currentWorldData, player.position, player.getLookAngles().yaw);
