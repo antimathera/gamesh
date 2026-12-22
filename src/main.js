@@ -219,6 +219,9 @@ const chatInputEl = document.getElementById('chat-input');
 const autojumpPrevBtn = document.getElementById('autojump-prev-btn');
 const autojumpNextBtn = document.getElementById('autojump-next-btn');
 const autojumpValueLabel = document.getElementById('autojump-value-label');
+const wholetreePrevBtn = document.getElementById('wholetree-prev-btn');
+const wholetreeNextBtn = document.getElementById('wholetree-next-btn');
+const wholetreeValueLabel = document.getElementById('wholetree-value-label');
 const uiscalePrevBtn = document.getElementById('uiscale-prev-btn');
 const uiscaleNextBtn = document.getElementById('uiscale-next-btn');
 const uiscaleValueLabel = document.getElementById('uiscale-value-label');
@@ -278,6 +281,7 @@ let health = MAX_HEALTH;
 let staminaValue = 100;
 let lightingQuality = 'medium'; // 'low' | 'medium' | 'high'
 let autoJumpEnabled = true;
+let breakWholeTreeEnabled = false;
 let uiScaleSetting = 'small'; // 'small' | 'medium' | 'large'
 let showCoordinates = true;
 let travelVelocitySetting = 'normal'; // 'normal' | 'fast' | 'very_fast'
@@ -913,6 +917,11 @@ function setAutoJumpEnabled(enabled) {
   player.setAutoJump(enabled);
 }
 
+function setBreakWholeTreeEnabled(enabled) {
+  breakWholeTreeEnabled = Boolean(enabled);
+  wholetreeValueLabel.textContent = breakWholeTreeEnabled ? t('on') : t('off');
+}
+
 function applyTranslations() {
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.dataset.i18n);
@@ -935,6 +944,7 @@ function applyTranslations() {
   uiscaleValueLabel.textContent = t(scaleEntry.key);
 
   autojumpValueLabel.textContent = autoJumpEnabled ? t('on') : t('off');
+  wholetreeValueLabel.textContent = breakWholeTreeEnabled ? t('on') : t('off');
   coordsValueLabel.textContent = showCoordinates ? t('on') : t('off');
   syncTravelVelocityUI();
   cloudsValueLabel.textContent = cloudsEnabled ? t('on_fem') : t('off_fem');
@@ -971,6 +981,9 @@ touchNextBtn.addEventListener('click', () => {
 
 autojumpPrevBtn.addEventListener('click', () => setAutoJumpEnabled(!autoJumpEnabled));
 autojumpNextBtn.addEventListener('click', () => setAutoJumpEnabled(!autoJumpEnabled));
+
+wholetreePrevBtn.addEventListener('click', () => setBreakWholeTreeEnabled(!breakWholeTreeEnabled));
+wholetreeNextBtn.addEventListener('click', () => setBreakWholeTreeEnabled(!breakWholeTreeEnabled));
 
 uiscalePrevBtn.addEventListener('click', () => {
   setUiScale(cycleList(UI_SCALES.map((s) => s.id), uiScaleSetting, -1));
@@ -1031,6 +1044,7 @@ function setShowCoordinates(enabled) {
 
 setTouchMode('auto');
 setAutoJumpEnabled(true);
+setBreakWholeTreeEnabled(false);
 setUiScale('small');
 setShowCoordinates(true);
 syncTravelVelocityUI();
@@ -1095,7 +1109,11 @@ function breakBlockAt(target) {
 
   let extraTrunks = [];
   if (removedType.startsWith('wood_trunk')) {
-    extraTrunks = currentWorldData.fellTreeAt(target.bx, target.by, target.bz);
+    if (breakWholeTreeEnabled) {
+      extraTrunks = currentWorldData.fellTreeAt(target.bx, target.by, target.bz);
+    } else {
+      currentWorldData.scheduleLeafDecayNear(target.bx, target.by, target.bz, 4);
+    }
   }
 
   renderer.shadowMap.needsUpdate = true;
@@ -1536,6 +1554,7 @@ function animate() {
     if (waterTickTimer >= 0.16) {
       waterTickTimer = 0;
       currentWorldData.stepWaterFlow(24);
+      currentWorldData.stepLeafDecay(10);
     }
 
     const chunksChanged = currentWorldData.updateChunks(player.position.x, player.position.z);
@@ -1590,7 +1609,7 @@ function animate() {
         miningTargetKey = null;
         destroyOverlay.hide();
       } else {
-        destroyOverlay.update(targetBlock, currentWorldData.halfOffset, miningProgress);
+        destroyOverlay.update(targetBlock, currentWorldData.halfOffset, miningProgress, blockType);
       }
     } else {
       miningProgress = 0;

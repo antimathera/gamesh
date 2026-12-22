@@ -188,10 +188,21 @@ export function generateProceduralWorld(
   const instanceMatrix = new THREE.Matrix4();
 
   function getColumnHeight(x, z) {
-    const { mountainBlend, baseHeight, amp } = sampleBiomeAt(x, z, seed, size);
+    const { biome, mountainBlend, baseHeight, amp } = sampleBiomeAt(x, z, seed, size);
     const localNoise = fbm2D(x * 0.018, z * 0.018, seed + 404, 3);
     const norm = Math.min(1, Math.max(0, (localNoise - 0.22) / 0.56));
-    const regularHeight = baseHeight - 4 + norm * amp;
+    let regularHeight = baseHeight - 4 + norm * amp;
+
+    // Planície de spawn com rios sinuosos em vez de lagos
+    if (biome.id === 'plains') {
+      regularHeight = Math.max(waterLevel + 1, regularHeight);
+      const riverNoise = fbm2D(x * 0.0055, z * 0.0055, seed + 1414, 2);
+      const riverDist = Math.abs(riverNoise - 0.5);
+      if (riverDist < 0.032) {
+        const t = 1 - riverDist / 0.032;
+        regularHeight -= t * 4.5;
+      }
+    }
 
     if (mountainBlend > 0.01) {
       const ridgeRaw = fbm2D(x * 0.025, z * 0.025, seed + 909, 3);
@@ -419,8 +430,7 @@ export function generateProceduralWorld(
             const scale = biome.plantChance / 0.08;
             let plantType = null;
             if (biome.id === 'drylands') {
-              if (r < 0.032) plantType = 'grass_vari1';
-              else if (r < 0.04) plantType = 'cotton_stage_3';
+              if (r < biome.plantChance) plantType = 'grass_vari1';
             } else if (biome.id === 'taiga' || biome.id === 'mountains') {
               if (r < 0.025 * scale) plantType = 'grass_vari1';
               else if (r < 0.045 * scale) plantType = 'grass_plant';
@@ -1314,6 +1324,89 @@ export function generateProceduralWorld(
     return trunkBlocks;
   }
 
+  const leafDecayQueue = [];
+  const leafDecaySet = new Set();
+
+  function scheduleLeafDecayNear(bx, by, bz, radius = 4) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      for (let dy = -2; dy <= radius + 2; dy++) {
+        for (let dz = -radius; dz <= radius; dz++) {
+          const nx = bx + dx;
+          const ny = by + dy;
+          const nz = bz + dz;
+          if (!isInBounds(nx, nz) || ny < 0 || ny > worldMaxY) continue;
+          const t = getBlockType(nx, ny, nz);
+          if (t && registry[t]?.isLeaves) {
+            const k = keyOf(nx, ny, nz);
+            if (!leafDecaySet.has(k)) {
+              leafDecaySet.add(k);
+              leafDecayQueue.push([nx, ny, nz]);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function isLeafConnectedToTrunk(startX, startY, startZ) {
+    const queue = [[startX, startY, startZ, 0]];
+    const visited = new Set([keyOf(startX, startY, startZ)]);
+    const dirs = [
+      [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
+    ];
+
+    while (queue.length > 0) {
+      const [cx, cy, cz, dist] = queue.shift();
+      if (dist >= 4) continue;
+      for (const [dx, dy, dz] of dirs) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        const nz = cz + dz;
+        if (!isInBounds(nx, nz) || ny < 0 || ny > worldMaxY) continue;
+        const k = keyOf(nx, ny, nz);
+        if (visited.has(k)) continue;
+        const t = getBlockType(nx, ny, nz);
+        if (!t) continue;
+        if (t.startsWith('wood_trunk')) return true;
+        if (registry[t]?.isLeaves) {
+          visited.add(k);
+          queue.push([nx, ny, nz, dist + 1]);
+        }
+      }
+    }
+    return false;
+  }
+
+  function stepLeafDecay(maxChecks = 10) {
+    if (leafDecayQueue.length === 0) return;
+    const dirtyChunks = new Set();
+    let checks = 0;
+
+    while (leafDecayQueue.length > 0 && checks < maxChecks) {
+      const [lx, ly, lz] = leafDecayQueue.shift();
+      leafDecaySet.delete(keyOf(lx, ly, lz));
+      checks++;
+
+      const t = getBlockType(lx, ly, lz);
+      if (!t || !registry[t]?.isLeaves) continue;
+      if (isLeafConnectedToTrunk(lx, ly, lz)) continue;
+
+      const cx = Math.floor(lx / CHUNK_SIZE);
+      const cz = Math.floor(lz / CHUNK_SIZE);
+      const chunk = chunks.get(chunkKey(cx, cz));
+      if (!chunk) continue;
+      chunk.grid[localIndex(lx - chunk.startX, ly, lz - chunk.startZ)] = 0;
+      recordModification(lx, ly, lz, null);
+      dirtyChunks.add(chunk);
+
+      scheduleLeafDecayNear(lx, ly, lz, 1);
+    }
+
+    for (const chunk of dirtyChunks) {
+      buildChunkMeshes(chunk);
+    }
+  }
+
   function placeBlock(bx, by, bz, type, axis = 'y') {
     if (!isInBounds(bx, bz) || by < 0 || by > worldMaxY) return false;
     const orientedType =
@@ -1423,6 +1516,8 @@ export function generateProceduralWorld(
       getColumnSurfaceY: (bx, bz) => (getColumnHeight(bx, bz) + 1) * blockSize,
       removeBlock,
       fellTreeAt,
+      scheduleLeafDecayNear,
+      stepLeafDecay,
       placeBlock,
       exportModifications: () => Object.fromEntries(modifications),
       getExploredChunks: () => Array.from(exploredChunks),
