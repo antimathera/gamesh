@@ -937,12 +937,45 @@ uiscaleNextBtn.addEventListener('click', () => {
   setUiScale(cycleList(UI_SCALES.map((s) => s.id), uiScaleSetting, 1));
 });
 
-setLang(getLang());
-applyTranslations();
+const TIME_MODES = [
+  { id: 'auto', key: 'time_auto' },
+  { id: 'day', key: 'time_day' },
+  { id: 'night', key: 'time_night' },
+];
+
+function setTimeMode(mode) {
+  timeMode = mode;
+  const entry = TIME_MODES.find((tm) => tm.id === mode) ?? TIME_MODES[0];
+  timeValueLabel.textContent = t(entry.key);
+  dayNightCycle.setCycleMode(mode);
+  dayNightCycle.update(0, camera, player.position);
+  renderer.shadowMap.needsUpdate = true;
+}
+
+function setCloudsEnabled(enabled) {
+  cloudsEnabled = enabled;
+  cloudsValueLabel.textContent = enabled ? t('on_fem') : t('off_fem');
+  betterClouds.setEnabled(enabled);
+}
+
+function setFogEnabled(enabled) {
+  fogEnabled = enabled;
+  fogValueLabel.textContent = enabled ? t('on_fem') : t('off_fem');
+  enhancedFog.setEnabled(enabled);
+}
+
+function setFoliageWindEnabled(enabled) {
+  foliageWindEnabled = enabled;
+  windValueLabel.textContent = enabled ? t('on') : t('off');
+  foliageWindUniforms.uWindEnabled.value = enabled ? 1.0 : 0.0;
+}
 
 setTouchMode('auto');
 setAutoJumpEnabled(true);
 setUiScale('small');
+
+setLang(getLang());
+applyTranslations();
 
 function toggleMap(forceOpen) {
   if (inMainMenu || loadingScreenEl.classList.contains('open')) return;
@@ -1099,39 +1132,6 @@ settingsBackBtn.addEventListener('click', () => {
 setTabGeneral.addEventListener('click', () => setSettingsTab('general'));
 setTabCamera.addEventListener('click', () => setSettingsTab('camera'));
 setTabVideo.addEventListener('click', () => setSettingsTab('video'));
-
-const TIME_MODES = [
-  { id: 'auto', key: 'time_auto' },
-  { id: 'day', key: 'time_day' },
-  { id: 'night', key: 'time_night' },
-];
-
-function setTimeMode(mode) {
-  timeMode = mode;
-  const entry = TIME_MODES.find((tm) => tm.id === mode) ?? TIME_MODES[0];
-  timeValueLabel.textContent = t(entry.key);
-  dayNightCycle.setCycleMode(mode);
-  dayNightCycle.update(0, camera, player.position);
-  renderer.shadowMap.needsUpdate = true;
-}
-
-function setCloudsEnabled(enabled) {
-  cloudsEnabled = enabled;
-  cloudsValueLabel.textContent = enabled ? t('on_fem') : t('off_fem');
-  betterClouds.setEnabled(enabled);
-}
-
-function setFogEnabled(enabled) {
-  fogEnabled = enabled;
-  fogValueLabel.textContent = enabled ? t('on_fem') : t('off_fem');
-  enhancedFog.setEnabled(enabled);
-}
-
-function setFoliageWindEnabled(enabled) {
-  foliageWindEnabled = enabled;
-  windValueLabel.textContent = enabled ? t('on') : t('off');
-  foliageWindUniforms.uWindEnabled.value = enabled ? 1.0 : 0.0;
-}
 
 function cycleList(list, currentId, dir) {
   const idx = list.indexOf(currentId);
