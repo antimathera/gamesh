@@ -489,6 +489,28 @@ function setInventoryTab(tab) {
 tabInvBtn.addEventListener('click', () => setInventoryTab('inv'));
 tabCreativeBtn.addEventListener('click', () => setInventoryTab('creative'));
 
+const TRAVEL_VELOCITIES = [
+  { id: 'normal', key: 'vel_normal', mult: 1 },
+  { id: 'fast', key: 'vel_fast', mult: 2 },
+  { id: 'very_fast', key: 'vel_very_fast', mult: 4 },
+];
+
+function syncTravelVelocityUI() {
+  const canUse = gameMode === 'creative' || gameMode === 'spectator';
+  travelVelRowEl.classList.toggle('disabled', !canUse);
+  const entry = canUse
+    ? TRAVEL_VELOCITIES.find((v) => v.id === travelVelocitySetting) ?? TRAVEL_VELOCITIES[0]
+    : TRAVEL_VELOCITIES[0];
+  velValueLabel.textContent = t(entry.key);
+  player.setTravelMultiplier(entry.mult);
+}
+
+function setTravelVelocity(velId) {
+  if (gameMode !== 'creative' && gameMode !== 'spectator') return;
+  travelVelocitySetting = velId;
+  syncTravelVelocityUI();
+}
+
 const GAME_MODES = [
   { id: 'survival', key: 'mode_survival' },
   { id: 'creative', key: 'mode_creative' },
@@ -514,9 +536,7 @@ function setGameMode(nextMode) {
   if (nextMode !== 'creative' && activeInventoryTab === 'creative') {
     setInventoryTab('inv');
   }
-  if (typeof syncTravelVelocityUI === 'function') {
-    syncTravelVelocityUI();
-  }
+  syncTravelVelocityUI();
   updateHudVisibility();
 }
 
@@ -1007,28 +1027,6 @@ function setShowCoordinates(enabled) {
   coordsValueLabel.textContent = showCoordinates ? t('on') : t('off');
   coordsHudEl.style.display = showCoordinates && !inMainMenu ? 'block' : 'none';
   mapCoordsLabelEl.style.display = showCoordinates ? 'block' : 'none';
-}
-
-const TRAVEL_VELOCITIES = [
-  { id: 'normal', key: 'vel_normal', mult: 1 },
-  { id: 'fast', key: 'vel_fast', mult: 2 },
-  { id: 'very_fast', key: 'vel_very_fast', mult: 4 },
-];
-
-function syncTravelVelocityUI() {
-  const canUse = gameMode === 'creative' || gameMode === 'spectator';
-  travelVelRowEl.classList.toggle('disabled', !canUse);
-  const entry = canUse
-    ? TRAVEL_VELOCITIES.find((v) => v.id === travelVelocitySetting) ?? TRAVEL_VELOCITIES[0]
-    : TRAVEL_VELOCITIES[0];
-  velValueLabel.textContent = t(entry.key);
-  player.setTravelMultiplier(entry.mult);
-}
-
-function setTravelVelocity(velId) {
-  if (gameMode !== 'creative' && gameMode !== 'spectator') return;
-  travelVelocitySetting = velId;
-  syncTravelVelocityUI();
 }
 
 setTouchMode('auto');
